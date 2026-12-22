@@ -44,7 +44,8 @@ def temp_zarr_dataset(tmp_path: Path) -> Path:
     total_frames = 100
 
     # Camera data (frames, H, W, C)
-    camera0_rgb = data.create_dataset(
+    create = getattr(data, "create_array", None) or data.create_dataset
+    camera0_rgb = create(
         "camera0_rgb",
         shape=(total_frames, 32, 32, 3),
         dtype=np.uint8,
@@ -53,7 +54,7 @@ def temp_zarr_dataset(tmp_path: Path) -> Path:
     camera0_rgb[:] = np.random.randint(0, 255, (total_frames, 32, 32, 3), dtype=np.uint8)
 
     # Robot state
-    robot_state = data.create_dataset(
+    robot_state = create(
         "robot_state",
         shape=(total_frames, 7),
         dtype=np.float32,
@@ -61,7 +62,7 @@ def temp_zarr_dataset(tmp_path: Path) -> Path:
     robot_state[:] = np.random.randn(total_frames, 7).astype(np.float32)
 
     # Action
-    action = data.create_dataset(
+    action = create(
         "action",
         shape=(total_frames, 7),
         dtype=np.float32,
@@ -70,7 +71,8 @@ def temp_zarr_dataset(tmp_path: Path) -> Path:
 
     # Episode boundaries
     meta = root.create_group("meta")
-    meta.create_dataset("episode_ends", data=np.array([50, 100]))
+    create = getattr(meta, "create_array", None) or meta.create_dataset
+    create("episode_ends", data=np.array([50, 100]))
 
     return dataset_path
 

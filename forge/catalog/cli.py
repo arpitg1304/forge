@@ -14,6 +14,8 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
+from forge.cli_json import json_mode, publish
+
 if TYPE_CHECKING:
     pass
 
@@ -67,6 +69,7 @@ def catalog_init_cmd(
     except ForgeError as e:
         console.print(f"[red]Error:[/red] {e}")
         raise typer.Exit(1)
+    publish({"catalog": path, "schema_version": cat.schema_version})
     console.print(
         f"[green]Initialized catalog[/green] at [cyan]{path}[/cyan] "
         f"(schema v{cat.schema_version})"
@@ -89,6 +92,7 @@ def catalog_stats_cmd(
         console.print(f"[red]Error:[/red] {e}")
         raise typer.Exit(1)
 
+    publish(s)
     console.print(f"[bold]Catalog:[/bold] {catalog}")
     console.print(
         f"  Episodes: [cyan]{s['episodes']}[/cyan]   "
@@ -130,6 +134,8 @@ def ingest_cmd(
     batch_size: int = typer.Option(
         200, "--batch-size", help="Flush staged rows every N new episodes"
     ),
+    limit: int = typer.Option(None, "--limit", min=1, help="Maximum episodes per source before hash checks"),
+    seed: int = typer.Option(None, "--seed", help="Sample --limit episodes reproducibly instead of taking the first"),
     strict: bool = typer.Option(
         False, "--strict", help="Fail on the first episode error instead of skipping"
     ),
@@ -161,14 +167,19 @@ def ingest_cmd(
         console.print("[dim]Run `forge catalog init` first.[/dim]")
         raise typer.Exit(1)
 
+    if seed is not None and limit is None:
+        raise typer.BadParameter("--seed requires --limit")
     stats = ingest(
         list(sources),
         cat,
         batch_id=batch_id,
         batch_size=batch_size,
+        limit=limit,
+        seed=seed,
         strict=strict,
         console=console,
     )
+    publish(stats)
     console.print(
         f"[green]Ingest complete[/green] (batch {stats.batch_id[:8]}): "
         f"[cyan]{stats.ingested}[/cyan] ingested, "
@@ -176,6 +187,9 @@ def ingest_cmd(
         f"[red]{stats.failed}[/red] failed, "
         f"{stats.frames:,} frames"
     )
+
+    if stats.failed:
+        raise typer.Exit(1)
 
     if embed:
         from forge.catalog.embed import embed_catalog
@@ -186,11 +200,14 @@ def ingest_cmd(
         except ForgeError as e:
             console.print(f"[red]Embed error:[/red] {e}")
             raise typer.Exit(1)
+        publish({"ingest": stats, "embed": estats})
         console.print(
             f"[green]Embed complete[/green] ({estats.model_id}): "
             f"[cyan]{estats.embedded}[/cyan] embedded "
             f"({estats.vision_rows} vision + {estats.text_rows} text vectors)"
         )
+        if estats.failed:
+            raise typer.Exit(1)
 
 
 def query_cmd(
@@ -221,6 +238,9 @@ def query_cmd(
 
     rows = result.to_pylist()
 
+    if json_mode():
+        publish(rows)
+        return
     if output_format == "json":
         console.print_json(json.dumps(rows, default=str))
         return
@@ -340,6 +360,7 @@ def embed_cmd(
         console.print(f"[red]Error:[/red] {e}")
         raise typer.Exit(1)
 
+    publish(stats)
     console.print(
         f"[green]Embed complete[/green] ({stats.model_id}): "
         f"[cyan]{stats.embedded}[/cyan] episodes embedded, "
@@ -347,6 +368,8 @@ def embed_cmd(
         f"[red]{stats.failed}[/red] failed "
         f"({stats.vision_rows} vision + {stats.text_rows} text vectors)"
     )
+    if stats.failed:
+        raise typer.Exit(1)
 
 
 def search_cmd(
@@ -400,6 +423,8 @@ def search_cmd(
         console.print(f"[red]Error:[/red] {e}")
         raise typer.Exit(1)
 
+    if json_mode():
+        publish(result.to_pylist())
     if save:
         ids = result.column("episode_id").to_pylist()
         source = f"search: {query!r}" if query else f"search: like {like}"
@@ -420,6 +445,7 @@ def catalog_dedup_cmd(
     threshold: float = typer.Option(
         0.97, "--threshold", "-t", help="Cosine similarity threshold (default 0.97)"
     ),
+    block_size: int = typer.Option(2048, "--block-size", min=1, help="Maximum cosine tile side length"),
     model: str = typer.Option(None, "--model", "-m", help="Embedding model_id"),
 ) -> None:
     """Find near-duplicate episode pairs from embeddings; store as dedup_edges.
@@ -438,10 +464,11 @@ def catalog_dedup_cmd(
 
     try:
         cat = Catalog.open(catalog)
-        stats = compute_dedup_edges(cat, model_id=model, threshold=threshold)
+        stats = compute_dedup_edges(cat, model_id=model, threshold=threshold, block_size=block_size)
     except ForgeError as e:
         console.print(f"[red]Error:[/red] {e}")
         raise typer.Exit(1)
+    publish(stats)
     console.print(
         f"[green]Dedup complete[/green] ({stats.model_id}, ≥ {threshold}): "
         f"[cyan]{stats.pairs_found}[/cyan] pairs found over {stats.episodes} episodes, "
@@ -461,6 +488,7 @@ def curate_cmd(
         None, "--from", help="Selection JSON with episode_ids (from `forge search --save` or Studio)"
     ),
     label: str = typer.Option("approved", "--label", help="Label for survivors"),
+    reason_code: str = typer.Option(None, "--reason-code", help="Review code for selected episodes"),
     reason: str = typer.Option(None, "--reason", help="Free-text reason"),
     dedup: float = typer.Option(
         None, "--dedup", help="Also drop near-dup losers at this cosine threshold"
@@ -514,12 +542,13 @@ def curate_cmd(
             # Ensure edges exist at this threshold (idempotent).
             compute_dedup_edges(cat, threshold=dedup)
         stats = curate(
-            cat, where=where, ids=id_list, label=label, reason=reason,
+            cat, where=where, ids=id_list, label=label, reason=reason, reason_code=reason_code,
             labeled_by=labeled_by, dedup_threshold=dedup, dedup_policy=dedup_policy,
         )
     except (ForgeError, ValueError) as e:
         console.print(f"[red]Error:[/red] {e}")
         raise typer.Exit(1)
+    publish(stats)
     msg = (
         f"[green]Curated[/green]: {stats.selected} selected → "
         f"[cyan]{stats.approved}[/cyan] {label}"
@@ -564,6 +593,7 @@ def studio_cmd(
     except ForgeError as e:
         console.print(f"[red]Error:[/red] {e}")
         raise typer.Exit(1)
+    publish(stats)
     console.print(
         f"[green]Studio written[/green] → [cyan]{stats.out_path}[/cyan] "
         f"({stats.episodes} episodes, {stats.pairs} pairs, {stats.thumbnails} thumbnails)"

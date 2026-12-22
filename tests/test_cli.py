@@ -206,3 +206,55 @@ class TestRegistryIdToHfUrl:
         monkeypatch.chdir(tmp_path)
         (tmp_path / "metaworld").mkdir()
         assert _registry_id_to_hf_url("metaworld") is None
+
+
+def test_every_command_has_json():
+    from typer.main import get_command
+
+    def check(command):
+        assert any("--json" in p.opts for p in command.params)
+        for child in getattr(command, "commands", {}).values():
+            check(child)
+
+    check(get_command(app))
+
+
+def test_machine_output_and_exit_codes(tmp_path):
+    for args, code in [
+        (["--json", "version"], 0),
+        (["registry", "info", "pusht", "--json"], 0),
+        (["catalog", "stats", "--json", "-c", str(tmp_path / "absent")], 1),
+        (["ingest", "--json"], 2),
+        (["--json", "no-such-command"], 2),
+    ]:
+        result = runner.invoke(app, args)
+        body = json.loads(result.stdout)
+        assert body["exit_code"] == result.exit_code == code
+        assert body["ok"] == (code == 0)
+        assert bool(body["error"]) == (code != 0)
+        if not code:
+            assert body["data"] and "message" not in body["data"]
+    assert runner.invoke(app, ["version"]).stdout.startswith("Forge v")
+
+
+def test_catalog_json_workflow(temp_zarr_dataset, tmp_path):
+    import pytest
+
+    pytest.importorskip("duckdb")
+    root = str(tmp_path / "json-catalog")
+
+    def invoke(*args, code=0):
+        result = runner.invoke(app, [*args, "--json"])
+        assert result.exit_code == code, result.stdout
+        return json.loads(result.stdout)["data"]
+
+    assert invoke("catalog", "init", root)["catalog"] == root
+    assert invoke("inspect", str(temp_zarr_dataset))["num_episodes"] == 2
+    data = invoke("ingest", str(temp_zarr_dataset), "-c", root, "--limit", "1", "--seed", "0")
+    assert data["ingested"] == 1
+    assert invoke("catalog", "stats", "-c", root)["episodes"] == 1
+    assert invoke("curate", "-c", root, "--reason-code", "verified")["selected"] == 1
+    assert invoke("query", "SELECT reason_code FROM v_curation", "-c", root) == [
+        {"reason_code": "verified"}
+    ]
+    assert invoke("ingest", str(tmp_path / "missing"), "-c", root, code=1)["failed"] == 1

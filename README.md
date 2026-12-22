@@ -188,14 +188,19 @@ pip install "forge-robotics[catalog]"       # + [embed] for search, [video] for 
 
 ### 1. Ingest and query
 
+Every command accepts [`--json`](docs/cli.md#machine-readable-output) for scripts and agents. Hub ingest reads LeRobot v3 metadata and proprioception without downloading videos. Embedding and Studio thumbnails need media.
+
 ```bash
 forge catalog init ./forge-catalog                                 # local dir or cloud bucket
 forge ingest ./my_dataset -c ./forge-catalog                       # register + score each episode
+forge ingest hf://lerobot/pusht -c ./forge-catalog --limit 100 --seed 42  # stream a v3 sample
 forge ingest s3://lab-bucket/raw/2026-07-18/ -c ./forge-catalog    # re-runs are a no-op (content hash)
 
 forge query "SELECT task, count(*) FROM episodes GROUP BY task" -c ./forge-catalog
 forge catalog stats -c ./forge-catalog
 ```
+
+Use `--limit N` alone for the first N episodes of each source. Adding `--seed` samples without replacement before the content-hash check, so a rerun selects the same episodes. See the [benchmark harness](bench/README.md) for timed runs in a fresh catalog.
 
 Ingest reuses the readers behind `forge inspect` and the scorer behind `forge quality`, so the catalog agrees with the toolkit. Views: `episodes`, `quality_scores`, `v_latest_quality`, `v_curation`.
 
@@ -309,7 +314,7 @@ Forge is honest about what it does not do yet. These are tracked and being fixed
 
 - **Rosbag** conversion reads image topics only and yields the whole bag as one episode; state and action are not filled yet, even though `inspect` lists those topics.
 - **YAML conversion configs** apply `writer_config:` and `cameras:` only. `fields:`, `video:`, `include_depth` and `transform` are parsed but not applied yet.
-- **LeRobot v3 writer** creates one data/video chunk per episode, where LeRobot packs episodes into shared files. Both load and merge. It does not carry `next.reward` / `next.done` / `next.success` yet. Episodes without a language instruction need `--task`.
+- **LeRobot v3 writer** creates one data/video chunk per episode, where LeRobot packs episodes into shared files. Both load and merge. Episodes without a language instruction need `--task`.
 - **`--sample` and `--quick`** take the *first* N episodes, not a random subset.
 - **`filter` without `--from-report`** re-scores with a reduced config (gripper dims, FPS, bounds only). Pass `--from-report` to filter on the scores you reviewed.
 - **Zarr** has no FPS metadata, so it defaults to 30 Hz. Pass `--fps` (Push-T is 10 Hz).
