@@ -101,10 +101,23 @@ class QualityAnalyzer:
         eq.num_frames = next(iter(lengths), 0)
         for name, value in arrays.items():
             if not np.isfinite(value).all():
-                eq.flags.append(f"nan_in_{name}")
+                if np.isnan(value).any():
+                    eq.flags.append(f"nan_in_{name}")
+                if np.isinf(value).any():
+                    eq.flags.append(f"inf_in_{name}")
                 eq.metric_status[name] = (
                     "invalid: nonfinite or missing samples; no zero substitution"
                 )
+        timestamps = arrays.get("timestamps")
+        if timestamps is not None and np.isfinite(timestamps).all():
+            delta = np.diff(timestamps)
+            if np.any(delta <= 0):
+                eq.flags.append("invalid_timestamps")
+                if np.any(delta < 0):
+                    eq.flags.append("out_of_order_timestamps")
+                if np.any(delta == 0):
+                    eq.flags.append("duplicate_timestamps")
+                eq.metric_status["timestamps"] = "invalid: timestamps must strictly increase"
         if eq.flags:
             eq.metric_status["score"] = "unavailable: invalid input"
             return eq
@@ -112,18 +125,15 @@ class QualityAnalyzer:
             eq.metric_status["score"] = "unavailable: insufficient frames"
             return eq
         actions, states = arrays.get("actions"), arrays.get("states")
-        timestamps = arrays.get("timestamps")
         t = np.arange(eq.num_frames) / effective_fps if timestamps is None else timestamps
-        if np.any(np.diff(t) <= 0):
-            eq.flags.append("invalid_timestamps")
-            eq.metric_status["score"] = "unavailable: timestamps must strictly increase"
-            return eq
         dt = float(np.mean(np.diff(t)))
         duration = float(t[-1] - t[0])
         eq.diagnostics, eq.events, statuses, eq.static = diagnose(
             actions, states, t, self.config, effective_fps
         )
         eq.metric_status.update(statuses)
+        if any(e.kind == "stuck_joint_candidate" for e in eq.events):
+            eq.flags.append("stuck_joint_candidate")
         regular = True
         if timestamps is not None:
             eq.timestamps = timestamp_regularity(t, effective_fps)

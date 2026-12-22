@@ -80,6 +80,14 @@ def diagnose(actions, states, timestamps, config: QualityConfig, fps: float):
         if scales.shape != (states.shape[1],):
             raise ValueError("state_scales must have one value per original state column")
         position = states[:, dims] / scales[dims]
+        # An isolated flat channel is a candidate, not proof of a fault.
+        # Whole-arm holds already have separate motion-pause diagnostics.
+        flat = np.ptp(position, axis=0) == 0
+        if np.any(flat) and not np.all(flat):
+            stuck = [dim for dim, constant in zip(dims, flat) if constant]
+            events.extend(interval_events(
+                valid, timestamps, "stuck_joint_candidate", config.event_min_duration_s, stuck
+            ))
         delta = np.diff(position, axis=0)
         speed = np.max(np.abs(delta), axis=1) / dt
         pauses = interval_events(
