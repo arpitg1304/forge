@@ -16,11 +16,14 @@ committed (episode + quality commit together, manifest last).
 
 from __future__ import annotations
 
+import random
 import struct
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from itertools import islice
 from pathlib import Path
+from time import perf_counter
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -44,6 +47,9 @@ class IngestStats:
     failed: int = 0
     frames: int = 0
     sources: list[str] = field(default_factory=list)
+    load_hash_seconds: float = 0.0
+    score_seconds: float = 0.0
+    commit_seconds: float = 0.0
 
 
 def _resolve_source(uri: str) -> Path:
@@ -68,7 +74,32 @@ def _resolve_for_ingest(uri: str):
     reads; no video download), or a local path otherwise.
     """
     from forge.formats.registry import FormatRegistry
+    from forge.hub.url import is_hf_url, parse_hf_url
     from forge.io import is_remote_uri
+
+    if is_hf_url(uri):
+        from forge.io import DataSource
+
+        ref = parse_hf_url(uri)
+        if ref.subset:
+            return _resolve_source(uri)
+        repo = ref.repo_id.removeprefix("datasets/")
+        stream_uri = f"hf://datasets/{repo}"
+        if ref.revision:
+            from urllib.parse import quote
+
+            stream_uri += "@" + quote(ref.revision, safe="")
+        # Probe the metadata directly. Auth/network errors must never trigger
+        # a surprise snapshot download of a potentially huge v3 dataset.
+        source = DataSource(stream_uri)
+        try:
+            meta = source.read_json("meta", "info.json")
+        except FileNotFoundError:
+            return _resolve_source(uri)
+        version = str(meta.get("codebase_version", "0")).lstrip("v")
+        if int(version.split(".")[0]) >= 3:
+            return stream_uri
+        return _resolve_source(uri)
 
     if is_remote_uri(uri):
         try:
@@ -157,7 +188,7 @@ def _episode_row(
             "height": int(cam.height),
             "fps": float(fps),
         }
-        for name, cam in (episode.cameras or {}).items()
+        for name, cam in (episode.cameras or getattr(dataset_info, "cameras", {}) or {}).items()
     ]
 
     meta = episode.metadata or {}
@@ -222,6 +253,8 @@ def ingest(
     *,
     batch_id: str | None = None,
     batch_size: int = 200,
+    limit: int | None = None,
+    seed: int | None = None,
     strict: bool = False,
     console: Console | None = None,
 ) -> IngestStats:
@@ -232,11 +265,18 @@ def ingest(
         catalog: An open :class:`~forge.catalog.catalog.Catalog`.
         batch_id: Groups this run's committed files; generated if omitted.
         batch_size: Flush staged rows every N new episodes.
+        limit: Select at most this many episodes per source before hash checks.
+        seed: Sample without replacement in source order instead of taking a prefix.
         strict: Re-raise per-episode errors instead of counting and continuing.
         console: Optional rich console for a progress bar.
     """
     from forge.formats.registry import FormatRegistry
     from forge.quality import QualityAnalyzer
+
+    if limit is not None and limit < 1:
+        raise ValueError("limit must be positive")
+    if seed is not None and limit is None:
+        raise ValueError("seed requires limit")
 
     batch_id = batch_id or uuid.uuid4().hex
     stats = IngestStats(batch_id=batch_id, sources=list(sources))
@@ -245,6 +285,9 @@ def ingest(
     # Load existing hashes once; extend as we commit so intra-run dups are
     # skipped too. This is the resume mechanism: already-committed episodes
     # never get re-scored.
+    # Files are append-only. If another writer publishes a batch between
+    # our snapshot and flush, refresh hashes while holding the commit lock.
+    manifest_count = len(catalog._manifests()) if catalog._is_local else 0
     seen_hashes = catalog.episode_hashes()
 
     staged_eps: list[dict] = []
@@ -267,7 +310,8 @@ def ingest(
                 try:
                     path = _resolve_for_ingest(src)
                     fmt = FormatRegistry.detect_format(path)
-                    total += FormatRegistry.get_reader(fmt).inspect(path).num_episodes or 0
+                    count = FormatRegistry.get_reader(fmt).inspect(path).num_episodes or 0
+                    total += min(count, limit) if limit else count
                 except Exception:
                     total = 0
                     break
@@ -284,11 +328,32 @@ def ingest(
             progress = None
 
     def _flush() -> None:
+        nonlocal manifest_count
         if not staged_eps and not staged_q:
             return
-        catalog.commit_batch(
-            episodes=staged_eps, quality_scores=staged_q, batch_id=batch_id
-        )
+        started = perf_counter()
+        with catalog._writer.ingest_lock():
+            if catalog._is_local:
+                current = len(catalog._manifests())
+                if current != manifest_count:
+                    committed = catalog.episode_hashes()
+                    seen_hashes.update(committed)
+                    keep = []
+                    for ep, score in zip(staged_eps, staged_q, strict=True):
+                        if ep["content_hash"] in committed:
+                            stats.skipped += 1
+                            stats.ingested -= 1
+                            stats.frames -= ep["num_frames"]
+                        else:
+                            keep.append((ep, score))
+                    staged_eps[:] = [ep for ep, _ in keep]
+                    staged_q[:] = [score for _, score in keep]
+                    manifest_count = current
+            if staged_eps:
+                catalog.commit_batch(
+                    episodes=staged_eps, quality_scores=staged_q, batch_id=batch_id
+                )
+                manifest_count += 1
         catalog._writer.write_checkpoint(
             batch_id,
             {
@@ -298,6 +363,7 @@ def ingest(
                 "updated_at": datetime.now(timezone.utc).isoformat(),
             },
         )
+        stats.commit_seconds += perf_counter() - started
         staged_eps.clear()
         staged_q.clear()
 
@@ -311,17 +377,32 @@ def ingest(
                 try:
                     dataset_info = reader.inspect(path)
                 except Exception:
+                    if seed is not None:
+                        raise
                     dataset_info = None
 
-                for episode in reader.read_episodes(path):
+                episodes = reader.read_episodes(path)
+                if seed is not None and limit is not None:
+                    count = dataset_info.num_episodes if dataset_info else None
+                    if not count:
+                        raise ValueError(f"Seeded sampling requires an episode count for {src}")
+                    selected = set(random.Random(seed).sample(range(count), min(count, limit)))
+                    episodes = (
+                        ep for i, ep in enumerate(islice(episodes, max(selected) + 1))
+                        if i in selected
+                    )
+                elif limit is not None:
+                    episodes = islice(episodes, limit)
+
+                for episode in episodes:
                     now = datetime.now(timezone.utc)
                     try:
+                        started = perf_counter()
                         frames = episode.load_frames()
                         content_hash = _episode_content_hash(episode, frames)
+                        stats.load_hash_seconds += perf_counter() - started
                         if content_hash in seen_hashes:
                             stats.skipped += 1
-                            if progress is not None:
-                                progress.advance(task)
                             continue
 
                         ep_row = _episode_row(
@@ -334,8 +415,10 @@ def ingest(
                             batch_id=batch_id,
                             now=now,
                         )
+                        started = perf_counter()
                         q_row = _quality_row(analyzer, episode, ep_row["episode_id"], now)
 
+                        stats.score_seconds += perf_counter() - started
                         staged_eps.append(ep_row)
                         staged_q.append(q_row)
                         seen_hashes.add(content_hash)
@@ -352,9 +435,11 @@ def ingest(
                         episode.clear_cache()
                         if progress is not None:
                             progress.advance(task)
-            except Exception:
+            except Exception as exc:
                 if strict:
                     raise
+                if console is not None:
+                    console.print(f"Failed to ingest {src}: {exc}", markup=False)
                 stats.failed += 1
         _flush()
     finally:

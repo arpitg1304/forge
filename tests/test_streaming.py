@@ -276,3 +276,55 @@ class TestStreamingIngest:
 
         assert stats.ingested == 2
         assert fetched["n"] < 2_000_000, f"ingest should stream proprio, got {fetched['n']} bytes"
+
+
+def test_streamed_outcomes(memory_fs):
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    _write_lerobot_v3(memory_fs, "/outcomes", episodes=1, frames=2)
+    path = "/outcomes/data/chunk-000/file-000.parquet"
+    table = pq.read_table(pa.BufferReader(memory_fs.cat(path)))
+    table = table.append_column("next.reward", [[0.0, 0.75]])
+    table = table.append_column("next.done", [[False, True]])
+    table = table.append_column("next.success", [[False, False]])
+    with memory_fs.open(path, "wb") as f:
+        pq.write_table(table, f)
+    reader = FormatRegistry.get_reader("lerobot-v3")
+    frames = list(next(reader.read_episodes("memory:///outcomes")).frames())
+    assert frames[-1].reward == 0.75
+    assert frames[-1].extras == {"next.done": True, "next.success": False}
+
+
+def test_hub_ingest_projects_parquet_and_skips_videos(memory_fs, monkeypatch, tmp_path):
+    import fsspec
+
+    from forge.catalog import Catalog
+    from forge.catalog.ingest import ingest
+
+    _write_lerobot_v3(memory_fs, "/hub", episodes=2)
+    original = fsspec.core.url_to_fs
+    opened = []
+    original_open = memory_fs.open
+
+    def resolve(uri, **kwargs):
+        if uri.startswith("hf://"):
+            assert uri == "hf://datasets/org/robot@v1"
+            return memory_fs, "/hub"
+        return original(uri, **kwargs)
+
+    def track(path, *args, **kwargs):
+        opened.append(path)
+        return original_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(fsspec.core, "url_to_fs", resolve)
+    monkeypatch.setattr(memory_fs, "open", track)
+    monkeypatch.setattr("forge.catalog.ingest._resolve_source", lambda _: pytest.fail("downloaded"))
+    cat = Catalog.init(str(tmp_path / "cat"))
+    stats = ingest(["hf://org/robot@v1"], cat, strict=True)
+    assert stats.ingested == 2
+    assert any("/data/" in path for path in opened)
+    assert not any("videos/" in path for path in opened)
+    row = cat.sql("SELECT source_uri, cameras FROM episodes LIMIT 1").to_pylist()[0]
+    assert row["source_uri"] == "hf://org/robot@v1"
+    assert row["cameras"][0]["name"] == "wrist"

@@ -45,6 +45,16 @@ class CatalogWriter:
             _normalize_protocol(self._fs.protocol) & {"file", "local"}
         )
 
+    def ingest_lock(self):
+        """Serialize only the local hash recheck and batch commit."""
+        from contextlib import nullcontext
+
+        if not self._is_local:
+            return nullcontext()
+        from filelock import FileLock
+
+        return FileLock(self._join(".ingest.lock"))
+
     # -- path helpers -------------------------------------------------------
 
     def _join(self, *parts: str) -> str:

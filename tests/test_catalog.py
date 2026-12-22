@@ -396,3 +396,56 @@ class TestCatalogCLI:
         )
         assert r.exit_code == 1
         assert "No catalog" in r.output
+
+
+def test_ingest_sampling(tmp_path):
+    from forge.catalog.ingest import ingest
+
+    source = str(_make_zarr_dataset(tmp_path / "sample.zarr", episodes=10))
+    cat = Catalog.init(str(tmp_path / "sample"))
+    first = ingest([source], cat, limit=3, seed=42, strict=True)
+    assert first.ingested == 3
+    assert first.score_seconds > 0 and first.commit_seconds > 0
+    assert ingest([source], cat, limit=3, seed=42, strict=True).skipped == 3
+    # random.Random(42).sample(range(10), 3) selects 1, 0, 4.
+    prefix = ingest([source], cat, limit=3, strict=True)
+    assert (prefix.ingested, prefix.skipped) == (1, 2)
+    with pytest.raises(ValueError, match="requires limit"):
+        ingest([source], cat, seed=42)
+    with pytest.raises(ValueError, match="positive"):
+        ingest([source], cat, limit=0)
+
+
+def test_simultaneous_ingests_recheck_overlapping_hashes(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier, local
+
+    from forge.catalog.ingest import ingest
+
+    source = str(_make_zarr_dataset(tmp_path / "shared.zarr", episodes=6))
+    root = str(tmp_path / "catalog")
+    cat = Catalog.init(root)
+    barrier = Barrier(2, timeout=15)
+    original = Catalog.episode_hashes
+    state = local()
+
+    def simultaneous_snapshot(self):
+        hashes = original(self)
+        if not getattr(state, "started", False):
+            state.started = True
+            barrier.wait()
+        return hashes
+
+    monkeypatch.setattr(Catalog, "episode_hashes", simultaneous_snapshot)
+
+    def run(limit):
+        return ingest([source], Catalog.open(root), limit=limit, batch_size=2, strict=True)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(run, [4, 6]))
+    assert sum(r.ingested for r in results) == 6
+    assert sum(r.skipped for r in results) == 4
+    assert sum(r.frames for r in results) == 120
+    assert cat.sql("SELECT DISTINCT content_hash FROM episodes").num_rows == 6
+    assert cat.sql("SELECT * FROM episodes JOIN quality_scores USING(episode_id)").num_rows == 6
+    assert not cat.orphan_part_files()

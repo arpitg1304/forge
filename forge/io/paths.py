@@ -92,7 +92,9 @@ def is_remote_uri(uri: str | os.PathLike[str]) -> bool:
     Local paths and HuggingFace URLs return False — the former need no
     resolution, the latter are handled by :mod:`forge.hub`.
     """
-    return get_scheme(uri) not in _NON_REMOTE_SCHEMES
+    # The canonical fsspec dataset namespace is used internally by ingest.
+    # User-facing hf://org/repo references still go through forge.hub.
+    return str(uri).startswith("hf://datasets/") or get_scheme(uri) not in _NON_REMOTE_SCHEMES
 
 
 def _ensure_backend(scheme: str) -> None:

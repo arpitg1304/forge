@@ -48,6 +48,7 @@ catalog = [
     "pyarrow>=14.0.0",
     "duckdb>=0.10.0",
     "xxhash>=3.0.0",
+    "filelock>=3.12",
 ]
 embed = [
     "forge-robotics[catalog,video]",
@@ -115,6 +116,7 @@ dev = [
     "s3fs>=2023.9.0",
     "duckdb>=0.10.0",
     "xxhash>=3.0.0",
+    "filelock>=3.12",
     "pyarrow>=14.0.0",
 ]
 

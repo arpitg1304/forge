@@ -205,7 +205,7 @@ class Catalog:
                 continue
         return out
 
-    def _committed_files(self, table: str) -> list[str]:
+    def _committed_files(self, table: str, manifests: list[dict] | None = None) -> list[str]:
         """Read-URIs of the part-files a manifest has committed for ``table``.
 
         This is the heart of atomicity: only files listed in a committed
@@ -214,7 +214,7 @@ class Catalog:
         """
         base = self._read_base().rstrip("/")
         files: list[str] = []
-        for manifest in self._manifests():
+        for manifest in self._manifests() if manifests is None else manifests:
             for entry in manifest.get("files", []):
                 if entry.get("table") == table and entry.get("path"):
                     files.append(f"{base}/{entry['path']}")
@@ -254,8 +254,11 @@ class Catalog:
             # uses (shared creds/endpoint — works with real S3 and MinIO alike).
             con.register_filesystem(self._fs)
 
+        # One snapshot prevents a concurrent flush from exposing quality
+        # scores without their episodes (or vice versa).
+        manifests = self._manifests()
         for table, (schema, _partition) in TABLES.items():
-            files = self._committed_files(table)
+            files = self._committed_files(table, manifests)
             if files:
                 literal = ", ".join("'" + f.replace("'", "''") + "'" for f in files)
                 con.execute(
@@ -266,6 +269,14 @@ class Catalog:
                 # Empty catalog table — expose the columns so queries still work.
                 con.register(f"_{table}_empty", schema.empty_table())
                 con.execute(f"CREATE VIEW {table} AS SELECT * FROM _{table}_empty")
+
+        # Pre-reason-code catalogs may have only old label files.
+        if "reason_code" not in con.table("curation_labels").columns:
+            con.execute("ALTER VIEW curation_labels RENAME TO legacy_labels")
+            con.execute(
+                "CREATE VIEW curation_labels AS "
+                "SELECT *, NULL::VARCHAR AS reason_code FROM legacy_labels"
+            )
 
         # Latest quality row per episode (max scorer_version, then most recent).
         con.execute(
