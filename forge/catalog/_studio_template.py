@@ -103,7 +103,7 @@ h2{font-family:var(--disp);font-weight:600;font-size:13px}
 .ep-meta{padding:11px 13px 12px}
 .ep-task{font-weight:600;font-size:12.5px;display:flex;align-items:center;justify-content:space-between;gap:6px}
 .robot-ico{font-family:var(--mono);font-size:9.5px;color:var(--ink-3)}
-.ep-id{font-family:var(--mono);font-size:10px;color:var(--ink-3);margin:2px 0 4px}
+.ep-id{overflow-wrap:anywhere;font-family:var(--mono);font-size:10px;color:var(--ink-3);margin:2px 0 4px}
 .ep-instr{font-size:11.5px;color:var(--ink-2);margin-bottom:8px;height:32px;overflow:hidden}
 .chips{display:flex;flex-wrap:wrap;gap:5px}
 .chip{font-family:var(--mono);font-size:9.5px;padding:2.5px 7px;border-radius:5px;background:var(--raised);color:var(--ink-2);border:1px solid var(--hairline)}
@@ -238,7 +238,7 @@ $('#nav-pairs').textContent=fmt(D.pairs.length);
    <div class="crumb">${esc(D.catalog)} / <b>corpus</b></div><h1>Corpus</h1>
    <div class="sub">Browse every episode &middot; quality, labels, near-duplicates</div>
    <div class="toolbar"><div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-     <input id="q" placeholder="Filter by task or instruction…"><span class="mode">text</span></div></div>
+     <input id="q" placeholder="Search task, instruction, reason or reviewer…"><span class="mode">text</span></div></div>
    <div class="corpus-layout"><aside>
      ${facet('Task',tasks,'task')}${facet('Robot',robots,'robot')}
      <div class="facet"><div class="fl">Label</div>
@@ -251,7 +251,7 @@ $('#nav-pairs').textContent=fmt(D.pairs.length);
   const render=()=>{
     const q=($('#q').value||'').toLowerCase();
     const list=eps.filter(e=>{
-      if(q && !((e.task||'').toLowerCase().includes(q)||(e.instr||'').toLowerCase().includes(q)))return false;
+      if(q && ![e.task,e.instr,e.reason_code,e.reason,e.labeled_by].some(v=>(v||'').toLowerCase().includes(q)))return false;
       if(facetSel && String(e[facetSel.k]||'(none)')!==facetSel.v)return false;
       return true;});
     $('#rc').textContent=fmt(list.length);
@@ -260,7 +260,8 @@ $('#nav-pairs').textContent=fmt(D.pairs.length);
        <div class="ep-meta"><div class="ep-task">${esc(e.task||'episode')}<span class="robot-ico">${esc(e.robot||'')}</span></div>
        <div class="ep-id">${shortId(e.id)} &middot; ${esc(e.fmt||'')}</div>
        <div class="ep-instr">${esc(e.instr||'')}</div>
-       <div class="chips">${pairEps.has(e.id)?'<span class="chip dup">near-dup</span>':''}${e.label==='approved'?'<span class="chip lbl">approved</span>':e.label==='rejected'?'<span class="chip rej">rejected</span>':''}</div></div></div>`).join('')
+       ${e.label?'<div class="ep-id">'+[e.reason_code,e.reason,e.labeled_by].filter(Boolean).map(esc).join(' &middot; ')+'</div>':''}
+       <div class="chips">${pairEps.has(e.id)?'<span class="chip dup">near-dup</span>':''}${e.label==='approved'?'<span class="chip lbl">approved</span>':e.label==='rejected'?'<span class="chip rej">rejected</span>':e.label?'<span class="chip">'+esc(e.label)+'</span>':''}</div></div></div>`).join('')
        ||'<div class="empty">no episodes match</div>';
   };
   $('#q').addEventListener('input',render);

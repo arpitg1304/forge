@@ -350,3 +350,18 @@ def test_real_siglip_smoke():
     assert v.shape == (1, 1152) and np.isfinite(v).all()
     t = model.embed_text(["a robot picks up a cup"])
     assert t.shape == (1, 1152) and np.isfinite(t).all()
+
+
+def test_cpu_benchmark_paths(tmp_path):
+    from argparse import Namespace
+
+    from bench.run import run
+
+    source = str(_make_zarr_with_camera(tmp_path / "frames.zarr"))
+    decoded = run(Namespace(command="decode", source=source, limit=1))
+    assert decoded["stats"]["images"] == 10
+    embedded = run(Namespace(command="embed", source=source, limit=2, seed=42,
+                             model="fake", device="cpu", sample_hz=1))
+    assert embedded["stats"]["embedded"] == 2
+    assert embedded["stats"]["decoded_images"] >= 2
+    assert embedded["stats"]["vision_seconds"] > 0

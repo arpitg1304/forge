@@ -17,6 +17,7 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from time import perf_counter
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -38,6 +39,9 @@ class EmbedStats:
     embedded: int = 0
     skipped: int = 0
     failed: int = 0
+    decoded_images: int = 0
+    decode_seconds: float = 0.0
+    vision_seconds: float = 0.0
     vision_rows: int = 0
     text_rows: int = 0
     sources: list[str] = field(default_factory=list)
@@ -51,6 +55,7 @@ def _episode_vision_rows(
     sample_hz: float,
     pooling: str,
     fps: float | None,
+    stats: EmbedStats | None = None,
 ) -> list[tuple[str, np.ndarray, int]]:
     """Return (camera, pooled_vector, num_sampled) per camera for one episode."""
     from forge.embed.sampling import pool, sample_frame_indices
@@ -67,12 +72,19 @@ def _episode_vision_rows(
 
     out: list[tuple[str, np.ndarray, int]] = []
     for cam in present:
+        started = perf_counter()
         images = [
             frames[i].images[cam].load() for i in idx if cam in frames[i].images
         ]
+        if stats is not None:
+            stats.decode_seconds += perf_counter() - started
+            stats.decoded_images += len(images)
         if not images:
             continue
+        started = perf_counter()
         vectors = model.embed_images(images)  # (K, D), L2-normalized
+        if stats is not None:
+            stats.vision_seconds += perf_counter() - started
         out.append((cam, pool(vectors, pooling), len(images)))
     return out
 
@@ -179,6 +191,7 @@ def embed_catalog(
                             sample_hz=sample_hz,
                             pooling=pooling,
                             fps=fps,
+                            stats=stats,
                         ):
                             rows.append(
                                 _emb_row(
