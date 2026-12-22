@@ -3606,7 +3606,9 @@ def version_cmd() -> None:
 
 
 @app.callback()
-def main() -> None:
+def main(
+    machine_output: bool = typer.Option(False, "--json", help="Print a single JSON result, including errors."),
+) -> None:
     """Forge - The normalization layer for robotics data.
 
     Convert between RLDS, LeRobot, Zarr, and other robotics dataset formats.

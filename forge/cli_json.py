@@ -7,12 +7,18 @@ import math
 import sys
 from contextlib import redirect_stdout
 from contextvars import ContextVar
+from copy import copy
 from dataclasses import asdict, is_dataclass
 from io import StringIO
 from typing import Any
 
-import click
-from typer.core import TyperGroup, TyperOption
+from typer import Abort
+from typer.core import TyperGroup
+
+try:
+    from typer._click.exceptions import ClickException
+except ImportError:  # Typer versions using the external Click package
+    from click import ClickException
 
 _response: ContextVar[dict | None] = ContextVar("forge_response", default=None)
 
@@ -44,23 +50,20 @@ def _clean(value):
     return value
 
 
-def _add_option(command):
-    command.params.append(
-        TyperOption(
-            param_decls=["--json"],
-            is_flag=True,
-            expose_value=False,
-            help="Print a single JSON result, including errors.",
-        )
-    )
+def _add_to_children(command, option):
     for child in getattr(command, "commands", {}).values():
-        _add_option(child)
+        child.params.append(copy(option))
+        _add_to_children(child, option)
 
 
 class ForgeGroup(TyperGroup):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        _add_option(self)
+        # Let Typer build the flag using its public Option API. Nested commands
+        # only need to accept the flag, never pass it to their callbacks.
+        option = copy(next(p for p in self.params if "--json" in p.opts))
+        option.expose_value = False
+        _add_to_children(self, option)
 
     def main(self, args=None, prog_name=None, **kwargs):
         argv = list(sys.argv[1:] if args is None else args)
@@ -81,9 +84,9 @@ class ForgeGroup(TyperGroup):
                 )
                 if isinstance(result, int):
                     code = result
-        except click.ClickException as exc:
+        except ClickException as exc:
             code, error = exc.exit_code, exc.format_message()
-        except (click.Abort, KeyboardInterrupt):
+        except (Abort, KeyboardInterrupt):
             code, error = 130, "Interrupted"
         except Exception as exc:
             code, error = 1, str(exc) or type(exc).__name__
