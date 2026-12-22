@@ -52,6 +52,33 @@ if TYPE_CHECKING:
     from numpy.typing import NDArray
 
 
+_OUTCOMES = ("next.reward", "next.done", "next.success")
+
+
+def _outcome_columns(ep_df):
+    """Keep absent flags distinct from explicitly false values."""
+    columns = {}
+    for key in _OUTCOMES:
+        if key in ep_df:
+            if ep_df[key].isna().any():
+                raise ValueError(f"Missing value in {key}")
+            columns[key] = ep_df[key].to_numpy()
+    return columns
+
+
+def _frame_outcomes(columns, index):
+    if not columns:
+        return {}
+    result: dict[str, Any] = {}
+    if "next.reward" in columns:
+        result["reward"] = float(columns["next.reward"][index])
+    flags = {key: bool(columns[key][index]) for key in ("next.done", "next.success") if key in columns}
+    if flags:
+        result["extras"] = flags
+        result["is_terminal"] = flags.get("next.done", False)
+    return result
+
+
 # Global video frame cache for efficient sequential access
 _video_cache: dict[str, VideoFrameCache] = {}
 _video_cache_lock = Lock()
@@ -445,7 +472,11 @@ class LeRobotV3Reader:
                             shape=shape,
                             dtype=self._str_to_dtype(dtype_str),
                         )
-                    elif key not in ("next.reward", "next.done"):
+                    elif key == "next.reward":
+                        info.has_rewards = True
+                    elif key == "next.success":
+                        info.has_success_labels = True
+                    elif key != "next.done":
                         # Regular observation field
                         info.observation_schema[key] = FieldSchema(
                             name=key,
@@ -503,7 +534,7 @@ class LeRobotV3Reader:
                 info.num_episodes = episode_count
             if total_frames > 0 and info.total_frames == 0:
                 info.total_frames = total_frames
-            info.has_success_labels = has_success
+            info.has_success_labels |= has_success
 
         except (json.JSONDecodeError, KeyError):
             pass
@@ -531,7 +562,7 @@ class LeRobotV3Reader:
 
             if episode_count > 0 and info.num_episodes == 0:
                 info.num_episodes = episode_count
-            info.has_success_labels = has_success
+            info.has_success_labels |= has_success
 
         except Exception:
             pass
@@ -621,6 +652,11 @@ class LeRobotV3Reader:
 
                 # Skip index/metadata columns
                 if name in ("episode_index", "frame_index", "index", "timestamp", "task_index"):
+                    continue
+
+                if name in _OUTCOMES:
+                    info.has_rewards |= name == "next.reward"
+                    info.has_success_labels |= name == "next.success"
                     continue
 
                 dtype = self._arrow_to_dtype(field.type)
@@ -838,7 +874,7 @@ class LeRobotV3Reader:
 
     _PROPRIO_COLUMNS = (
         "episode_index", "index", "frame_index", "timestamp",
-        "observation.state", "action",
+        "observation.state", "action", *_OUTCOMES,
     )
 
     def _read_episodes_remote(self, uri: str) -> Iterator[Episode]:
@@ -893,6 +929,7 @@ class LeRobotV3Reader:
             vals = ep_df[col].to_list()
             return np.asarray(vals, dtype=np.float64) if len(vals) else None
 
+        outcomes = _outcome_columns(ep_df)
         states = _stack("observation.state")
         actions = _stack("action")
         timestamps = (
@@ -904,6 +941,7 @@ class LeRobotV3Reader:
             for i in range(n):
                 yield Frame(
                     index=i,
+                    **_frame_outcomes(outcomes, i),
                     state=states[i] if states is not None else None,
                     action=actions[i] if actions is not None else None,
                     timestamp=float(timestamps[i]) if timestamps is not None else None,
@@ -926,8 +964,7 @@ class LeRobotV3Reader:
         try:
             if src.exists("meta", "tasks.parquet"):
                 df = src.read_parquet(src.path("meta", "tasks.parquet")).to_pandas()
-                col = "task" if "task" in df.columns else df.columns[-1]
-                return [str(t) for t in df[col].to_list()]
+                return self._task_strings(df)
             if src.exists("meta", "tasks.jsonl"):
                 return [
                     json.loads(line).get("task", "")
@@ -942,9 +979,10 @@ class LeRobotV3Reader:
         meta: dict[int, dict] = {}
         try:
             for f in src.glob("meta", "episodes", "**", "*.parquet"):
-                df = src.read_parquet(f).to_pandas()
-                if "episode_index" not in df.columns:
+                columns = [c for c in src.parquet_schema(f).names if c in ("episode_index", "tasks", "task_index")]
+                if "episode_index" not in columns:
                     continue
+                df = src.read_parquet(f, columns=columns).to_pandas()
                 for rec in df.to_dict("records"):
                     meta[int(rec["episode_index"])] = rec
             if not meta and src.exists("meta", "episodes.jsonl"):
@@ -1012,6 +1050,10 @@ class LeRobotV3Reader:
             df = pq.read_table(tasks_path).to_pandas()
         except Exception:
             return []
+        return self._task_strings(df)
+
+    @staticmethod
+    def _task_strings(df) -> list[str]:
         if "task" in df.columns:
             task_values = df["task"]
         elif df.index.dtype == object:
@@ -1300,6 +1342,7 @@ class LeRobotV3Reader:
             return target, local_idx
 
         def load_frames() -> Iterator[Frame]:
+            outcomes = _outcome_columns(ep_df)
             for idx in range(len(ep_df)):
                 row = ep_df.iloc[idx]
                 images: dict[str, LazyImage] = {}
@@ -1379,6 +1422,7 @@ class LeRobotV3Reader:
                     action=action,
                     is_first=(idx == 0),
                     is_last=(idx == len(ep_df) - 1),
+                    **_frame_outcomes(outcomes, idx),
                 )
 
         return Episode(
