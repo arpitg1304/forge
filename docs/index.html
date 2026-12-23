@@ -3,8 +3,29 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Forge - Robotics Data Toolkit &amp; Data Engine</title>
-<meta name="description" content="Convert between every major robotics dataset format — then register, query, search, dedup, and curate your whole corpus with the Forge catalog.">
+<title>Forge | Robotics dataset curation, quality checks and conversion</title>
+<meta name="description" content="Check robot demonstrations, find duplicates and convert LeRobot, RLDS, HDF5, Zarr and MCAP datasets. Stream LeRobot v3 from Hugging Face and review episodes locally.">
+<link rel="canonical" href="https://arpitg1304.github.io/forge/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://arpitg1304.github.io/forge/">
+<meta property="og:title" content="Forge | Open-source robotics dataset curation">
+<meta property="og:description" content="Score, search and deduplicate robot demonstrations. Try a CPU-only walkthrough with 20 Push-T episodes.">
+<meta property="og:image" content="https://arpitg1304.github.io/forge/assets/rerun_viz.png">
+<meta property="og:image:alt" content="Robot demonstration cameras and time series in the Rerun viewer">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareSourceCode",
+  "name": "Forge",
+  "description": "Python tools for robotics dataset curation, quality checks and conversion.",
+  "url": "https://arpitg1304.github.io/forge/",
+  "codeRepository": "https://github.com/arpitg1304/forge",
+  "license": "https://opensource.org/license/mit/",
+  "programmingLanguage": "Python",
+  "runtimePlatform": "Python 3.10+"
+}
+</script>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
@@ -195,7 +216,8 @@
     font-size: 0.9rem;
     margin-top: 0.5rem;
   }
-  .install-bar code { color: var(--text-secondary); }
+  .install-bar { max-width: 100%; }
+  .install-bar code { color: var(--text-secondary); overflow-wrap: anywhere; text-align: left; }
   .install-bar code .dollar { color: var(--text-muted); user-select: none; }
   .install-bar code .cmd { color: var(--green); }
   .install-bar .copy-btn {
@@ -465,6 +487,7 @@
     gap: 1.25rem;
     margin-top: 1rem;
   }
+  .step-card .feature-code { color: var(--text-secondary); overflow-wrap: anywhere; }
   .step-card {
     background: var(--surface);
     border: 1px solid var(--border);
@@ -708,9 +731,9 @@
 
 <!-- Hero -->
 <section class="hero">
-  <div class="hero-logo">FORGE</div>
+  <h1 class="hero-logo">FORGE</h1>
   <p class="hero-tagline">
-    The normalization layer for robotics data &mdash; and the data engine on top of it. Convert across every major format, then register, search, dedup, and curate your whole corpus.
+    Open-source robotics dataset curation and conversion. Check demonstration quality, find duplicates and review LeRobot episodes locally.
   </p>
   <div class="hero-diagram">
     <span class="fmt">RLDS</span> &nbsp;<span class="arrow">===</span><span class="gear">\</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="gear">/</span><span class="arrow">===</span>&gt; <span class="fmt">LeRobot</span><br>
@@ -719,7 +742,8 @@
     <span class="fmt">MCAP</span> &nbsp;<span class="arrow">===</span><span class="gear">/</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="gear">\</span><span class="arrow">===</span>&gt; <span class="fmt">RLDS</span>
   </div>
   <div class="hero-actions">
-    <a href="https://github.com/arpitg1304/forge" class="btn btn-primary" target="_blank">
+    <a href="#quickstart" class="btn btn-primary">Try Push-T</a>
+    <a href="https://github.com/arpitg1304/forge" class="btn btn-secondary" target="_blank" rel="noopener">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/></svg>
       View on GitHub
     </a>
@@ -733,8 +757,8 @@
     </a>
   </div>
   <div class="install-bar">
-    <code><span class="dollar">$ </span><span class="cmd">pip install</span> "forge-robotics[all]"</code>
-    <button class="copy-btn" onclick="copyText(this, 'pip install &quot;forge-robotics[all]&quot;')">
+    <code><span class="dollar">$ </span><span class="cmd">git clone</span> https://github.com/arpitg1304/forge.git</code>
+    <button class="copy-btn" aria-label="Copy clone command" onclick="copyText(this, 'git clone https://github.com/arpitg1304/forge.git')">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
     </button>
   </div>
@@ -892,7 +916,7 @@
   <div class="section-header">
     <div class="section-label">The Data Engine</div>
     <h2 class="section-title">From a pile of datasets to a queryable corpus</h2>
-    <p class="section-subtitle">The catalog registers every episode you collect into an append-only, SQL-queryable store &mdash; then embed, search, dedup, curate, and explore it. Zero-server, cloud-native.</p>
+    <p class="section-subtitle">Stream LeRobot v3 from the Hugging Face Hub without fetching videos. Query quality flags in DuckDB and record review decisions in a local Parquet catalog.</p>
   </div>
 
   <div class="engine-flow">
@@ -918,9 +942,9 @@
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><path d="M8 11h6M11 8v6"/></svg>
       </div>
       <div class="feature-title">Semantic Search</div>
-      <div class="feature-desc">Embed episodes with SigLIP (a shared image&ndash;text model) and search by natural language &mdash; text queries match episode <em>video</em>, not just metadata. GPU auto-detected; sub-second cosine in DuckDB.</div>
+      <div class="feature-desc">Embed episodes with SigLIP (a shared image&ndash;text model) and search by natural language &mdash; text queries match episode <em>video</em>, not just metadata. Forge detects CUDA, Apple MPS or CPU automatically.</div>
       <div class="feature-code">
-        <span class="prompt">$ </span><span class="cmd">forge search</span> <span class="arg">"picks up the red cup"</span> <span class="flag">--top 10</span>
+        <span class="prompt">$ </span><span class="cmd">forge search</span> <span class="arg">"picks up the red cup"</span> <span class="flag">-c ./catalog --top 10</span>
       </div>
     </div>
 
@@ -930,9 +954,9 @@
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="9" height="9" rx="2"/><rect x="11" y="11" width="9" height="9" rx="2"/></svg>
       </div>
       <div class="feature-title">Dedup &amp; Curation</div>
-      <div class="feature-desc">Find near-duplicate episodes across the whole corpus from the embeddings, then curate a clean, labeled training set by policy (keep-higher-quality, keep-longer&hellip;). An append-log &mdash; nothing is ever deleted.</div>
+      <div class="feature-desc">Compare embeddings in blocks using exact cosine similarity. Keep the higher-quality or longer demonstration and preserve the reason for each decision.</div>
       <div class="feature-code">
-        <span class="prompt">$ </span><span class="cmd">forge curate</span> <span class="flag">--dedup 0.97 --label approved</span>
+        <span class="prompt">$ </span><span class="cmd">forge curate</span> <span class="flag">-c ./catalog --dedup 0.97 --label approved</span>
       </div>
     </div>
 
@@ -942,7 +966,7 @@
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
       </div>
       <div class="feature-title">Forge Studio</div>
-      <div class="feature-desc">A self-contained, themed HTML app to explore the catalog &mdash; Overview, Corpus (thumbnails + quality rings), Dedup review (keep/reject pairs), and Snapshot. Real data + video thumbnails embedded; one shareable file, no server.</div>
+      <div class="feature-desc">Search episodes by instruction, reviewer or reason code in a single HTML file. Review duplicate pairs and export your selection. Thumbnails are optional.</div>
       <div class="feature-code">
         <span class="prompt">$ </span><span class="cmd">forge studio</span> <span class="flag">-c ./catalog -o studio.html</span>
       </div>
@@ -954,7 +978,7 @@
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
       </div>
       <div class="feature-title">Cloud Native</div>
-      <div class="feature-desc">Every command that takes a path also accepts <code>s3://</code> and <code>gs://</code> URIs &mdash; datasets and catalogs alike. Auth uses your standard AWS/GCP credential chain; Forge never handles credentials itself.</div>
+      <div class="feature-desc">Read datasets and store catalogs on S3 or Google Cloud Storage with your existing credentials. Write converted datasets locally.</div>
       <div class="feature-code">
         <span class="prompt">$ </span><span class="cmd">forge quality</span> <span class="arg">s3://my-bucket/droid</span>
       </div>
@@ -968,7 +992,7 @@
       <div class="feature-title">Idempotent &amp; Versioned</div>
       <div class="feature-desc">Re-running ingest or embed is a no-op &mdash; episodes are keyed by content hash. Quality scores and embeddings are versioned; commits are atomic (manifest-last), so a crash never leaves a partial batch.</div>
       <div class="feature-code">
-        <span class="prompt">$ </span><span class="cmd">forge query</span> <span class="arg">"SELECT task, count(*) ..."</span>
+        <span class="prompt">$ </span><span class="cmd">forge query</span> <span class="arg">"SELECT count(*) FROM episodes"</span> <span class="flag">-c ./catalog --json</span>
       </div>
     </div>
   </div>
@@ -1273,7 +1297,7 @@
       </div>
       <img src="assets/rerun_viz.png" alt="Rerun viewer showing camera stream, action and state time series" class="demo-img" style="max-width: 900px; width: 100%; border-radius: var(--radius); border: 1px solid var(--border); box-shadow: var(--shadow-lg);">
       <div style="margin-top: 0.6rem; color: var(--text-muted); font-size: 0.78rem;">
-        Install: <span style="font-family: 'JetBrains Mono', monospace;">pip install forge-robotics[rerun]</span>
+        Install: <span style="font-family: 'JetBrains Mono', monospace;">python -m pip install -e ".[rerun]"</span>
       </div>
     </div>
 
@@ -1514,49 +1538,33 @@
 <section id="quickstart">
   <div class="section-header">
     <div class="section-label">Get Started</div>
-    <h2 class="section-title">Up and running in 60 seconds</h2>
+    <h2 class="section-title">Review 20 Push-T demonstrations</h2>
+    <p class="section-subtitle">Use Python 3.10+ and a network connection. This walkthrough runs on CPU and leaves videos on the Hub.</p>
   </div>
-
   <div class="quickstart-steps">
     <div class="step-card">
       <div class="step-num">1</div>
-      <div class="step-title">Install</div>
-      <div class="step-desc">One pip install — pick the format extras you need (or grab everything).</div>
-      <div class="feature-code">
-        <span class="prompt">$ </span><span class="cmd">pip install</span> <span class="arg">"forge-robotics[mcap]"</span><br>
-        <span class="comment"># or for every supported format:</span><br>
-        <span class="prompt">$ </span><span class="cmd">pip install</span> <span class="arg">"forge-robotics[all]"</span>
-      </div>
+      <div class="step-title">Install from source</div>
+      <div class="step-desc">In a Python virtual environment, clone Forge and install the catalog and LeRobot extras.</div>
+      <div class="feature-code">git clone https://github.com/arpitg1304/forge.git<br>cd forge<br>python -m pip install -e ".[catalog,hub,lerobot]"</div>
     </div>
-
     <div class="step-card">
       <div class="step-num">2</div>
-      <div class="step-title">Try a demo dataset</div>
-      <div class="step-desc">Download, inspect, and score a small dataset in one command.</div>
-      <div class="feature-code">
-        <span class="prompt">$ </span><span class="cmd">forge demo</span><br>
-        <span class="comment"># Downloads pusht, runs inspect + quality</span>
-      </div>
+      <div class="step-title">Stream a sample</div>
+      <div class="step-desc">Create a local catalog. The seed makes your sample reproducible.</div>
+      <div class="feature-code">forge catalog init ./review<br>forge ingest hf://lerobot/pusht -c ./review --limit 20 --seed 42</div>
     </div>
-
     <div class="step-card">
       <div class="step-num">3</div>
-      <div class="step-title">Convert and go</div>
-      <div class="step-desc">Convert to any format you need for training &mdash; tokenized actions included.</div>
-      <div class="feature-code">
-        <span class="prompt">$ </span><span class="cmd">forge convert</span> <span class="arg">droid</span> <span class="arg">./output</span> <span class="flag">--format lerobot-v3</span><br>
-        <span class="prompt">$ </span><span class="cmd">forge tokenize write</span> <span class="arg">./output</span> <span class="arg">./tokenized</span>
-      </div>
+      <div class="step-title">Check quality flags</div>
+      <div class="step-desc">Find episodes to inspect. Flags identify review candidates.</div>
+      <div class="feature-code">forge query "SELECT episode_id, flags FROM v_latest_quality" -c ./review</div>
     </div>
-
     <div class="step-card">
       <div class="step-num">4</div>
-      <div class="step-title">Build a corpus</div>
-      <div class="step-desc">Ingest into a catalog, then query, search, and curate across every dataset you collect.</div>
-      <div class="feature-code">
-        <span class="prompt">$ </span><span class="cmd">forge ingest</span> <span class="arg">./output</span> <span class="flag">-c ./catalog</span><br>
-        <span class="prompt">$ </span><span class="cmd">forge search</span> <span class="arg">"regrasp after a failed pick"</span>
-      </div>
+      <div class="step-title">Open Forge Studio</div>
+      <div class="step-desc">Open review.html in your browser. Disable thumbnails to skip media downloads.</div>
+      <div class="feature-code">forge studio -c ./review --max-thumbnails 0 -o review.html</div>
     </div>
   </div>
 </section>
@@ -1568,7 +1576,9 @@
     <a href="https://github.com/arpitg1304/forge">GitHub</a> &middot;
     <a href="https://pypi.org/project/forge-robotics/">PyPI</a> &middot;
     <a href="https://colab.research.google.com/github/arpitg1304/forge/blob/main/notebooks/forge_quickstart.ipynb" target="_blank" rel="noopener">Colab</a> &middot;
-    <a href="registry.html">Dataset Registry</a>
+    <a href="registry.html">Dataset Registry</a> &middot;
+    <a href="https://github.com/arpitg1304/forge/blob/main/docs/cli.md">CLI reference</a> &middot;
+    <a href="https://github.com/arpitg1304/forge/tree/main/bench">Benchmarks</a>
   </p>
 </div>
 

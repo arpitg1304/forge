@@ -1,6 +1,6 @@
 # CLI Reference
 
-Complete reference for all Forge commands.
+For the current CLI, follow the [source installation](../README.md#quickstart). Run `forge <command> --help` for all options.
 
 ## Machine-readable output
 
@@ -132,7 +132,7 @@ forge visualize /path/to/dataset --backend opencv
 - `web` (default) - Browser viewer, no extra install
 - `matplotlib` - Interactive with sliders, slower playback
 - `opencv` - Fast video playback, keyboard controls
-- `rerun` - Cameras and time series on one timeline (`pip install "forge-robotics[rerun]"`)
+- `rerun` - Cameras and time series on one timeline (`python -m pip install -e ".[rerun]"`)
 
 **Matplotlib controls:**
 - Episode slider: Navigate between episodes
@@ -265,7 +265,7 @@ forge segment /path/to/dataset --penalty aic --min-segment-length 15
 
 **Output:** Per-episode changepoints, segment boundaries with frame/time durations, and dataset-level summary statistics (mean/median/min/max segments).
 
-**Dependencies:** Requires `ruptures>=1.1.0` — install with `pip install forge-robotics[segment]`. Timeline plotting requires `matplotlib>=3.7.0`.
+**Dependencies:** Requires `ruptures>=1.1.0` — install with `python -m pip install -e ".[segment]"`. Timeline plotting requires `matplotlib>=3.7.0`.
 
 See [forge/segment/README.md](../forge/segment/README.md) for algorithm details and penalty selection guide.
 

@@ -1,17 +1,8 @@
 # `forge.catalog`
 
-An append-only, queryable registry of episodes — the system-of-record layer for
-Forge. This is **Phase 1** of the [Forge Data Engine design](../../docs/forge_data_engine_design.md):
-the `episodes` and `quality_scores` tables plus ingest, query, and stats.
+Forge stores robot episodes, quality scores, embeddings, duplicate pairs and review decisions in Parquet. Query them locally with DuckDB or browse a [Studio report](../../README.md#4-studio). See the [quickstart](../../README.md#quickstart) for a complete Hub example.
 
-## Why
-
-Forge on its own operates one dataset at a time. Labs that collect thousands of
-episodes a day need a single growing corpus where every episode is registered
-once, annotated with derived signals (quality now; embeddings/dedup later), and
-queryable for curation. The catalog is that corpus.
-
-Design commitments (Phase 1 slice of them):
+## Storage guarantees
 
 - **Append-only & immutable.** Raw data is never touched; derived facts are
   versioned annotations. Every write is a new part-file; nothing is rewritten.
@@ -19,8 +10,8 @@ Design commitments (Phase 1 slice of them):
   DuckDB. No database to run.
 - **Open & portable.** Plain partitioned Parquet — readable by pandas / Polars /
   Spark without Forge.
-- **Local or cloud, identical.** Local dir, `s3://`, `gs://`, or `memory://`
-  behave the same (fsspec under the hood).
+- **Local or cloud.** Catalogs support local directories, `s3://`, `gs://` and
+  `memory://` through fsspec. Only local ingests coordinate overlapping writes.
 
 ## Architecture
 
