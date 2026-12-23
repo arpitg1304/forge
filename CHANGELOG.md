@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Catalog deduplication uses blocked exact cosine comparisons across shared cameras. The former 20,000-episode cap is gone. Runtime remains quadratic.
+- Ingest and embedding return a nonzero exit status on partial failure.
+
 - **LeRobot v3 output now matches `LeRobotDataset.create`** (checked against lerobot 0.5.1 and 0.7.0 by `tests/test_lerobot_v3_spec_parity.py`). Feature dicts drop per-feature `fps`, keep video metadata under `info`, and name image axes `channels`. Data columns are `float32` fixed-size lists. `meta/episodes` rows are packed into one file per 1000 episodes. A Forge conversion now merges with LeRobot recordings via `aggregate_datasets`.
 - **The v3 writer encodes with SVT-AV1** (`libsvtav1`, crf 30, GOP 2), LeRobot's default, because datasets with different codecs cannot be merged. Set `writer_config: {video_codec: libx264, video_preset: medium}` for h264. Cameras narrower than 32 px use h264, since SVT-AV1 hangs on them.
 - **Breaking:** converting to LeRobot v3 fails on an episode with no language instruction unless you pass `--task "..."` (`forge convert`, `forge tokenize write`) or set `writer_config.task`. The task was previously written as `"default"`.
@@ -19,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- LeRobot v3 round trips preserve `next.reward`, `next.done` and `next.success`. A serial writer checks state and action dimensions before writing an inconsistent episode.
+- Concurrent local ingests recheck overlapping hashes at commit time. Each catalog query uses a consistent manifest snapshot.
+- Studio respects `--max-thumbnails 0` and reads older review records without reason codes.
+
 - LeRobot v3 writer keeps joint names (`names` was always `null`). `Episode` gains `state_names` / `action_names`, filled by the LeRobot v2 and v3 readers.
 - LeRobot v3 `stats.json` and per-episode stats include q01–q99 quantiles, image mean/std, and every numeric column, using lerobot 0.7's algorithm. pi0.5 training no longer fails on missing quantiles, and ACT/Diffusion images are normalized.
 - `forge convert --workers N` to LeRobot v3 kept no task strings (all `"default"`) and ignored `writer_config`.
@@ -28,6 +35,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Missing observations keep their frame alignment. Temporal video checks reset across gaps and decode errors.
 
 ### Added
+
+- Reproducible per-source sampling with `forge ingest --limit N --seed S` and LeRobot v3 streaming from the Hugging Face Hub.
+- Structured `--json` output on every command, [automation guidance](AGENTS.md) and [benchmarks](bench/README.md) for ingest, decode, embedding and deduplication.
+- Searchable curation reason codes in Studio, plus flags for nonfinite samples, timestamp ordering, possible stuck joints and black frames.
 
 - Localized quality events for held commands, motion pauses, reversals, and opt-in position-tracking stalls.
 - `forge quality --visualize` with event timelines, camera filters, and click-to-seek playback.
@@ -93,7 +104,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   catalog and search them by natural language.
 
   ```bash
-  pip install "forge-robotics[embed]"
+  python -m pip install -e ".[embed]"
   forge embed --catalog ./forge-catalog
   forge search "picks up the red cup" -c ./forge-catalog --top 10
   forge search --like <episode_id> -c ./forge-catalog
@@ -125,7 +136,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   bucket.
 
   ```bash
-  pip install "forge-robotics[catalog]"
+  python -m pip install -e ".[catalog,hub,lerobot]"
   forge catalog init ./forge-catalog
   forge ingest ./my_dataset --catalog ./forge-catalog
   forge query "SELECT task, count(*) FROM episodes GROUP BY task" -c ./forge-catalog
@@ -163,7 +174,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   - Backed by [fsspec](https://filesystem-spec.readthedocs.io/) (now a core
     dependency), with `s3fs` / `gcsfs` as optional extras:
-    `pip install "forge-robotics[s3]"` or `[gcs]`. Passing an `s3://` URI
+    `python -m pip install -e ".[s3]"` or `[gcs]`. Passing an `s3://` URI
     without `s3fs` installed fails with the exact `pip install` command to run.
   - All filesystem access is routed through a single utility,
     [`forge.io.paths`](forge/io/paths.py). Remote datasets are downloaded to a
@@ -183,6 +194,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Writing** outputs directly to cloud URIs (e.g. `forge convert … s3://bucket/out`)
   is not supported yet; commands fail fast with a clear message. Write to a
   local directory and upload it afterwards.
-- Remote datasets are downloaded in full before processing. True range-read
-  streaming (reading parquet/zarr remotely without a full download) is a
-  planned follow-up; the fsspec plumbing in `forge.io.paths` is in place for it.
+- Embedding and video thumbnails require source media and can download full snapshots. Distributed writers must coordinate overlapping inputs separately.

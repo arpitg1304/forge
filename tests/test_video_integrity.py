@@ -272,3 +272,12 @@ def test_no_motion_does_not_hide_an_unavailable_camera():
     assert video.per_camera["wrist"].mean_motion < 0.05
     assert "no_motion" not in video.flags
     assert "video_camera_missing" in video.flags
+
+
+def test_black_frame_evidence_distinguishes_dark_images():
+    ep = fixture()
+    ep._frames_cache[4].images["wrist"] = lazy(np.zeros((24, 24, 3), dtype=np.uint8))
+    ep._frames_cache[5].images["wrist"] = lazy(np.full((24, 24, 3), 18, dtype=np.uint8))
+    cam = analyze(ep, sample_stride=1)
+    assert cam.black_frames == 1 and "black_frames" in cam.flags
+    assert [e.start_frame for e in cam.events if e.kind == "video_black_frame"] == [4]

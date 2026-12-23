@@ -6,16 +6,15 @@ embeddings (cosine over per-camera vision vectors) and records them as
 plus a dedup policy and appends ``curation_labels`` (approved survivors,
 rejected dedup losers).
 
-Brute-force all-pairs cosine in numpy is sub-second at lab scale; past tens of
-thousands of episodes a blocked/ANN pass is needed (logged, not silently
-truncated).
+Exact cosine uses upper-triangular blocks. Memory for similarities is bounded
+by the block size, while runtime remains quadratic and matches take O(pairs).
 """
 
 from __future__ import annotations
 
-from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from time import perf_counter
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -23,10 +22,7 @@ import numpy as np
 if TYPE_CHECKING:
     from forge.catalog.catalog import Catalog
 
-# Above this episode count, all-pairs O(N^2) cosine is skipped with a warning
-# rather than blowing up memory. (ANN is the documented scale path.)
-_MAX_BRUTE_FORCE = 20000
-
+DEFAULT_BLOCK_SIZE = 2048
 DEFAULT_THRESHOLD = 0.97
 DEFAULT_POLICY = "keep-higher-quality"
 _POLICIES = ("keep-higher-quality", "keep-longer", "keep-first")
@@ -40,6 +36,7 @@ class DedupStats:
     pairs_found: int = 0
     pairs_added: int = 0
     skipped_reason: str | None = None
+    compare_seconds: float = 0.0
 
 
 @dataclass
@@ -51,11 +48,31 @@ class CurateStats:
     dedup_policy: str | None = None
 
 
+def _collect_pairs(ids, vectors, threshold, block_size, pair_sim):
+    """Compare each pair once per camera, retaining its best shared view."""
+    for i in range(0, len(ids), block_size):
+        left = vectors[i : i + block_size]
+        for j in range(i, len(ids), block_size):
+            right = vectors[j : j + block_size]
+            with np.errstate(all="ignore"):
+                sim = left @ right.T
+            mask = sim >= threshold
+            if i == j:
+                mask = np.triu(mask, k=1)
+            for x, y in zip(*np.nonzero(mask)):
+                a, b = ids[i + x], ids[j + y]
+                if a == b:
+                    continue
+                key = (a, b) if a < b else (b, a)
+                pair_sim[key] = max(pair_sim.get(key, -1.0), float(sim[x, y]))
+
+
 def compute_dedup_edges(
     catalog: Catalog,
     *,
     model_id: str | None = None,
     threshold: float = DEFAULT_THRESHOLD,
+    block_size: int = DEFAULT_BLOCK_SIZE,
     console=None,
 ) -> DedupStats:
     """Find near-duplicate pairs from episode embeddings; append ``dedup_edges``.
@@ -67,45 +84,32 @@ def compute_dedup_edges(
     model_id = catalog._resolve_model_id(model_id)
     stats = DedupStats(model_id=model_id, threshold=threshold)
 
+    if block_size < 1:
+        raise ValueError("block_size must be positive")
     rows = catalog.sql(
         "SELECT episode_id, camera, vector FROM embeddings "
         f"WHERE model_id = '{model_id.replace(chr(39), chr(39) * 2)}' "
-        "AND level = 'episode'"
-    ).to_pylist()
-
-    by_cam: dict[str, tuple[list, list]] = defaultdict(lambda: ([], []))
-    all_eps: set[str] = set()
-    for r in rows:
-        ids, vecs = by_cam[r["camera"]]
-        ids.append(r["episode_id"])
-        vecs.append(r["vector"])
-        all_eps.add(r["episode_id"])
-    stats.episodes = len(all_eps)
-
-    if stats.episodes > _MAX_BRUTE_FORCE:
-        stats.skipped_reason = (
-            f"{stats.episodes} episodes exceeds the {_MAX_BRUTE_FORCE} brute-force "
-            "cap; ANN-based dedup is a future scale path"
-        )
-        if console is not None:
-            console.print(f"[yellow]Skipped:[/yellow] {stats.skipped_reason}")
-        return stats
-
-    # (a, b) canonical -> max cosine across shared cameras.
+        "AND level = 'episode' ORDER BY camera, episode_id"
+    )
+    ids = rows["episode_id"].to_pylist()
+    stats.episodes = len(set(ids))
+    cameras = rows["camera"].to_pylist()
     pair_sim: dict[tuple[str, str], float] = {}
-    for _cam, (ids, vecs) in by_cam.items():
-        if len(ids) < 2:
-            continue
-        v = np.nan_to_num(np.asarray(vecs, dtype=np.float32))  # already L2-normalized
-        with np.errstate(all="ignore"):  # silence spurious float32 BLAS warnings
-            sim = v @ v.T
-        ii, jj = np.where(np.triu(sim >= threshold, k=1))
-        for i, j in zip(ii.tolist(), jj.tolist()):
-            a, b = ids[i], ids[j]
-            if a > b:
-                a, b = b, a
-            key = (a, b)
-            pair_sim[key] = max(pair_sim.get(key, -1.0), float(sim[i, j]))
+    start = perf_counter()
+    lo = 0
+    while lo < len(ids):
+        hi = lo + 1
+        while hi < len(ids) and cameras[hi] == cameras[lo]:
+            hi += 1
+        # Keep vectors in Arrow/NumPy instead of materializing Python floats.
+        vectors = rows["vector"].slice(lo, hi - lo).combine_chunks()
+        lengths = vectors.value_lengths().to_numpy()
+        if not np.all(lengths == lengths[0]):
+            raise ValueError(f"Inconsistent embedding dimensions for camera {cameras[lo]!r}")
+        matrix = vectors.flatten().to_numpy().reshape(hi - lo, -1)
+        _collect_pairs(ids[lo:hi], np.nan_to_num(matrix), threshold, block_size, pair_sim)
+        lo = hi
+    stats.compare_seconds = perf_counter() - start
     stats.pairs_found = len(pair_sim)
 
     # Skip pairs already recorded for this model.
@@ -124,7 +128,7 @@ def compute_dedup_edges(
             "episode_b": b,
             "similarity": sim,
             "model_id": model_id,
-            "method": "ann-cosine",
+            "method": "exact-cosine",
             "computed_at": now,
         }
         for (a, b), sim in pair_sim.items()
@@ -143,6 +147,7 @@ def curate(
     ids: list[str] | None = None,
     label: str = "approved",
     reason: str | None = None,
+    reason_code: str | None = None,
     labeled_by: str = "policy:curate",
     dedup_threshold: float | None = None,
     dedup_policy: str = DEFAULT_POLICY,
@@ -204,6 +209,7 @@ def curate(
             rows.append({
                 "episode_id": ep,
                 "label": "rejected",
+                "reason_code": "near_duplicate",
                 "reason": reason or f"near-duplicate ({dedup_policy})",
                 "labeled_by": f"policy:{dedup_policy}",
                 "labeled_at": now,
@@ -213,6 +219,9 @@ def curate(
             rows.append({
                 "episode_id": ep,
                 "label": label,
+                "reason_code": reason_code or (
+                    "explicit_selection" if ids is not None else "filter_match" if where else "all_episodes"
+                ),
                 "reason": reason,
                 "labeled_by": labeled_by,
                 "labeled_at": now,

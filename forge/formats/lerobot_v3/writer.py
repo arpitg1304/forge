@@ -212,6 +212,7 @@ class LeRobotV3Writer:
 
     def _reset(self) -> None:
         self._num_episodes_written = 0
+        self._vector_dims: dict[str, int] = {}
         self._tasks_seen: dict[str, int] = {}
         self._cameras: dict[str, CameraInfo] = {}
         self._total_frames = 0
@@ -374,9 +375,16 @@ class LeRobotV3Writer:
         numeric: dict[str, np.ndarray] = {}
 
         def add_vector(key: str, values: list[Any], dtype: Any, pa_type: Any, names: list[str] | None) -> None:
-            arr = np.stack([np.asarray(v) for v in values]).astype(dtype)
-            if arr.ndim == 1:
-                arr = arr.reshape(-1, 1)
+            expected = self._vector_dims.get(key, np.asarray(values[0]).size)
+            for i, value in enumerate(values):
+                shape = np.asarray(value).shape
+                if shape != (expected,) and not (shape == () and expected == 1):
+                    raise ConversionError(
+                        "source", "lerobot-v3",
+                        f"Episode {episode.episode_id!r}, frame {i}: {key} has shape {shape}, "
+                        f"expected ({expected},).",
+                    )
+            arr = np.stack([np.asarray(v).reshape(-1) for v in values]).astype(dtype)
             dim = arr.shape[1]
             flat = pa.array(arr.reshape(-1), type=pa_type)
             columns[key] = pa.FixedSizeListArray.from_arrays(flat, dim)
@@ -398,6 +406,20 @@ class LeRobotV3Writer:
             add_vector("action", actions, np.float32, pa.float32(), names)
         elif any(a is not None for a in actions):
             raise ConversionError("source", "lerobot-v3", f"Episode {episode.episode_id!r}: action is missing on some frames")
+
+        # LeRobot stores scalar outcomes as primitive Arrow columns, even
+        # though their feature shape in info.json is [1].
+        for key, dtype in (("next.reward", np.float32), ("next.done", np.bool_), ("next.success", np.bool_)):
+            values = [f.reward if key == "next.reward" else f.extras.get(key) for f in frame_list]
+            if all(v is None for v in values):
+                continue
+            if any(v is None for v in values):
+                raise ConversionError(
+                    "source", "lerobot-v3", f"Episode {episode.episode_id!r}: {key} is missing on some frames"
+                )
+            numeric[key] = np.asarray(values, dtype=dtype)
+            columns[key] = pa.array(numeric[key])
+            features[key] = _scalar_feature(np.dtype(dtype).name)
 
         # Action tokens (opt-in): int column from frame.extras, kept out of stats.
         tok_key = self.config.tokenized_action_feature
@@ -471,6 +493,9 @@ class LeRobotV3Writer:
         tmp.write_text(json.dumps(record))
         tmp.replace(staging / f"episode-{episode_index:06d}.json")
 
+        for key in ("observation.state", "action"):
+            if key in features:
+                self._vector_dims[key] = features[key]["shape"][0]
         self._total_frames += n
         self._num_episodes_written += 1
 

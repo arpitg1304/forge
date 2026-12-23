@@ -1,6 +1,36 @@
 # CLI Reference
 
-Complete reference for all Forge commands.
+For the current CLI, follow the [source installation](../README.md#quickstart). Run `forge <command> --help` for all options.
+
+## Machine-readable output
+
+Add `--json` before or after any command for a single JSON object on stdout.
+Successful calls return `ok: true`, `exit_code: 0`, a command-specific `data`
+value, and `error: null`. Failures return an error message and may retain
+partial data. Exit codes are 1 for operational errors, 2 for usage errors,
+and 130 for interruptions. Interactive viewers still wait until closed.
+Older command-specific JSON options retain their original output shape.
+
+## Catalog curation
+
+```bash
+forge catalog init ./review --json
+forge ingest hf://lerobot/pusht -c ./review --limit 20 --seed 42 --json
+forge query "SELECT episode_id, flags FROM v_latest_quality" -c ./review --json
+forge curate -c ./review --where "overall_score >= 7" --reason-code quality_pass --json
+forge studio -c ./review --max-thumbnails 0 -o review.html --json
+```
+
+`--limit` selects a prefix per source before checking hashes. A seed selects
+without replacement and processes the sample in reader order. It requires a
+known episode count. Hub LeRobot v3 ingest streams metadata and projected
+Parquet columns. Other formats and subset references can use full downloads.
+Embedding and thumbnails need media. Use `--max-thumbnails 0` for offline review.
+
+`forge catalog dedup --block-size 2048` compares embeddings in blocks.
+The setting controls temporary matrix size. It does not limit the search.
+Curation stores `reason_code`, a free-form `reason`, and `labeled_by`. Studio
+shows these fields in Corpus and includes them in text search.
 
 ## forge inspect
 
@@ -102,7 +132,7 @@ forge visualize /path/to/dataset --backend opencv
 - `web` (default) - Browser viewer, no extra install
 - `matplotlib` - Interactive with sliders, slower playback
 - `opencv` - Fast video playback, keyboard controls
-- `rerun` - Cameras and time series on one timeline (`pip install "forge-robotics[rerun]"`)
+- `rerun` - Cameras and time series on one timeline (`python -m pip install -e ".[rerun]"`)
 
 **Matplotlib controls:**
 - Episode slider: Navigate between episodes
@@ -235,7 +265,7 @@ forge segment /path/to/dataset --penalty aic --min-segment-length 15
 
 **Output:** Per-episode changepoints, segment boundaries with frame/time durations, and dataset-level summary statistics (mean/median/min/max segments).
 
-**Dependencies:** Requires `ruptures>=1.1.0` — install with `pip install forge-robotics[segment]`. Timeline plotting requires `matplotlib>=3.7.0`.
+**Dependencies:** Requires `ruptures>=1.1.0` — install with `python -m pip install -e ".[segment]"`. Timeline plotting requires `matplotlib>=3.7.0`.
 
 See [forge/segment/README.md](../forge/segment/README.md) for algorithm details and penalty selection guide.
 

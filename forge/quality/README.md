@@ -106,3 +106,18 @@ and degenerate inputs, plus serialization and CLI integration where applicable.
 
 See [validation and benchmarks](../../docs/reports/README.md) and the
 [viewer guide](../visualize/README.md).
+
+
+## Integrity flags
+
+- `nan_in_*` and `inf_in_*` distinguish invalid samples in actions, states
+  and timestamps. Decreasing and repeated times emit `out_of_order_timestamps`
+  or `duplicate_timestamps` alongside `invalid_timestamps`. Invalid inputs
+  leave the episode unscored.
+- `stuck_joint_candidate` reports selected state channels that never change
+  while another selected channel moves. Events identify the channels and
+  exclude gaps. An intentionally idle joint or a non-joint field can qualify.
+- With video analysis enabled, `black_frames` counts valid sampled frames with
+  at least 99.9% of analyzed pixels at or below the configured black floor
+  (default luma 4/255). Camera events identify affected samples. Missing or
+  undecodable frames are tracked separately.

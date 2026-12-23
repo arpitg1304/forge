@@ -262,3 +262,69 @@ class TestCLI:
         )
         assert r.exit_code == 0, r.output
         assert "2" in r.output
+
+
+@pytest.mark.parametrize("block_size", [1, 2, 8])
+def test_blocked_dedup_shared_views(dup_catalog, block_size):
+    dup_catalog.add_embeddings([
+        _emb("e2", [1, 0], "wrist"),
+        _emb("e0", [1, 0], "wrist"),
+        _emb("e1", [1, 0], "wrist"),
+    ])
+    stats = compute_dedup_edges(dup_catalog, block_size=block_size)
+    assert stats.pairs_added == stats.pairs_found == 3
+    rows = dup_catalog.sql("SELECT * FROM dedup_edges").to_pylist()
+    assert all(r["episode_a"] < r["episode_b"] and r["similarity"] == 1 for r in rows)
+    assert compute_dedup_edges(dup_catalog, block_size=block_size).pairs_added == 0
+
+
+def test_dedup_benchmark_json():
+    import subprocess
+    import sys
+
+    result = subprocess.run(
+        [sys.executable, "-m", "bench.run", "dedup", "--episodes", "17", "--block-size", "4"],
+        cwd=Path(__file__).resolve().parents[1],
+        capture_output=True, text=True, check=True,
+    )
+    report = json.loads(result.stdout)
+    assert report["stats"]["episodes"] == 17
+    assert report["stats"]["pairs_found"] == 1
+    assert 0 < report["stats"]["compare_seconds"] <= report["elapsed_seconds"]
+
+
+def test_reasons_survive_studio_and_legacy_catalog(dup_catalog, tmp_path):
+    import pyarrow as pa
+
+    from forge.catalog.studio import _build_data, generate_studio
+
+    old = {"episode_id": "e0", "label": "held", "reason": "check",
+           "labeled_by": "reviewer", "labeled_at": _now()}
+    legacy = CURATION_LABELS_SCHEMA.remove(CURATION_LABELS_SCHEMA.get_field_index("reason_code"))
+    dup_catalog._writer.commit_batch(
+        "old", {"curation_labels": pa.Table.from_pylist([old], schema=legacy)}, ingest_date="2026-11-01"
+    )
+    assert dup_catalog.sql("SELECT reason_code FROM v_curation").to_pylist() == [{"reason_code": None}]
+    compute_dedup_edges(dup_catalog)
+    curate(dup_catalog, ids=["e0", "e1"], reason="</script>review", reason_code="verified", dedup_threshold=0.97)
+    data, wanted = _build_data(dup_catalog, 0.97, 0)
+    assert not wanted
+    by_id = {row["id"]: row for row in data["episodes"]}
+    assert by_id["e0"]["reason_code"] == "verified"
+    assert by_id["e1"]["reason_code"] == "near_duplicate"
+    assert by_id["e1"]["reason"] == "</script>review"
+    out = tmp_path / "studio.html"
+    generate_studio(dup_catalog, str(out), max_thumbnails=0)
+    assert "</script>review" not in out.read_text()
+    assert "near_duplicate" in out.read_text()
+
+
+def test_answer_key_crosses_batches_and_measures_errors():
+    from bench.answer_key import answer_key, evaluate, generate
+
+    v = np.vstack([x for _, x in generate(2053, 16, 8, 42)])
+    np.testing.assert_allclose((v[:8] * v[::-1][:8]).sum(axis=1), [1, .98] * 4, atol=1e-6)
+    key = answer_key(2053, 8)
+    result = evaluate(key, [("2052", "0"), ("0", "1")])
+    assert result["precision"] == 0.5 and result["recall"] == 0.125
+    assert evaluate(key, [])["precision"] is None

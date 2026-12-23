@@ -5,14 +5,14 @@ build-backend = "hatchling.build"
 [project]
 name = "forge-robotics"
 version = "0.2.0"
-description = "The normalization layer for robotics data — convert between RLDS, LeRobot, Zarr, HDF5, MCAP, Rosbag, and more"
+description = "Robotics dataset curation, quality checks, deduplication and conversion for LeRobot, RLDS, HDF5, Zarr and MCAP"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
 authors = [
     { name = "Arpit Gupta", email = "arpit.wpi@gmail.com" }
 ]
-keywords = ["robotics", "datasets", "rlds", "lerobot", "mcap", "ros", "data-conversion"]
+keywords = ["robotics", "datasets", "rlds", "lerobot", "mcap", "ros", "data-conversion", "imitation-learning", "data-curation", "deduplication", "data-quality", "huggingface"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
@@ -48,6 +48,7 @@ catalog = [
     "pyarrow>=14.0.0",
     "duckdb>=0.10.0",
     "xxhash>=3.0.0",
+    "filelock>=3.12",
 ]
 embed = [
     "forge-robotics[catalog,video]",
@@ -115,6 +116,7 @@ dev = [
     "s3fs>=2023.9.0",
     "duckdb>=0.10.0",
     "xxhash>=3.0.0",
+    "filelock>=3.12",
     "pyarrow>=14.0.0",
 ]
 
@@ -122,8 +124,8 @@ dev = [
 forge = "forge.cli:app"
 
 [project.urls]
-Homepage = "https://github.com/arpitg1304/forge"
-Documentation = "https://github.com/arpitg1304/forge#readme"
+Homepage = "https://arpitg1304.github.io/forge/"
+Documentation = "https://github.com/arpitg1304/forge/blob/main/docs/cli.md"
 Repository = "https://github.com/arpitg1304/forge"
 Issues = "https://github.com/arpitg1304/forge/issues"
 

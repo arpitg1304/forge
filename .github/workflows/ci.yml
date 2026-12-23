@@ -46,7 +46,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: pip
       - name: Install quality test dependencies
-        run: pip install -e ".[dev,lerobot,video,visualize]"
+        run: pip install -e ".[dev,lerobot,video,visualize,zarr]"
       - name: Run quality, viewer, reader, filter, and catalog tests
         run: >-
           pytest --no-cov -q
@@ -55,4 +55,6 @@ jobs:
           tests/test_video_quality.py tests/test_video_motion.py tests/test_video_integrity.py
           tests/test_filter.py tests/test_filter_video.py
           tests/test_lerobot_v3_reader_video.py tests/test_lerobot_v3_video_cache.py
+          tests/test_lerobot_v3_roundtrip.py
           tests/test_catalog.py tests/test_catalog_dedup.py
+          tests/test_cli.py tests/test_embed.py tests/test_streaming.py

@@ -93,7 +93,13 @@ class _CameraAccumulator:
             )
         )
         cam.num_frames += 1
+        black = low >= 0.999
+        if black:
+            cam.black_frames += 1
+            if cam.black_frames == 1:
+                cam.flags.append("black_frames")
         for kind, flagged in (
+            ("video_black_frame", black),
             ("video_blur", sharp < cfg.sharpness_flag),
             ("video_overexposure", over),
             ("video_underexposure", under),

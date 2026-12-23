@@ -184,3 +184,23 @@ def test_state_scaling_compensates_for_unit_conversion():
     b = QualityAnalyzer(state_scales=(100, 100)).analyze_episode_arrays("scaled", q, q * 100, t)
     assert b.diagnostics["path_length_scaled"] == pytest.approx(a.diagnostics["path_length_scaled"])
     assert b.ldlj == pytest.approx(a.ldlj, abs=1e-6)
+
+
+def test_input_integrity_flags_are_specific_even_for_short_episodes():
+    eq = QualityAnalyzer().analyze_episode_arrays(
+        "bad", actions=np.array([[np.nan], [np.inf], [-np.inf]]), timestamps=np.array([1, 0, 0])
+    )
+    assert {"nan_in_actions", "inf_in_actions", "out_of_order_timestamps",
+            "duplicate_timestamps", "invalid_timestamps"} <= set(eq.flags)
+    assert eq.overall_score is None
+    json.dumps(eq.to_dict(), allow_nan=False)
+
+
+def test_stuck_candidate_marks_only_flat_channels():
+    t, q = trajectory()
+    q[:, 1] = 3
+    eq = QualityAnalyzer().analyze_episode_arrays("flat", states=q, timestamps=t)
+    assert "stuck_joint_candidate" in eq.flags
+    assert [e.channels for e in eq.events if e.kind == "stuck_joint_candidate"] == [[1]]
+    still = QualityAnalyzer().analyze_episode_arrays("hold", states=q * 0, timestamps=t)
+    assert "stuck_joint_candidate" not in still.flags

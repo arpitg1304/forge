@@ -7,12 +7,20 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import typer
 from rich.console import Console
 from rich.table import Table
 
+from forge.cli_json import ForgeGroup, json_mode, publish
+
+if TYPE_CHECKING:
+    from forge.core.models import DatasetInfo
+    from forge.video.encoder import VideoEncoder
+
 app = typer.Typer(
+    cls=ForgeGroup,
     name="forge",
     help="Forge - Robotics dataset format converter",
     add_completion=False,
@@ -59,7 +67,7 @@ def _looks_like_hf_repo_id(path_str: str) -> bool:
     return True
 
 
-def _reject_cloud_output(output: "Path | str | None") -> None:
+def _reject_cloud_output(output: Path | str | None) -> None:
     """Fail fast if an output destination is a cloud URI.
 
     Forge's format writers use local filesystem operations, so writing outputs
@@ -247,7 +255,7 @@ def _quick_inspect_hub(path: str, output: str = "text") -> None:
     from forge.hub import parse_hf_url
 
     try:
-        from huggingface_hub import HfApi, hf_hub_url
+        from huggingface_hub import HfApi
     except ImportError:
         console.print("[red]Error:[/red] huggingface_hub is required.")
         console.print("Install with: pip install huggingface_hub")
@@ -309,7 +317,7 @@ def _quick_inspect_hub(path: str, output: str = "text") -> None:
     if info.siblings:
         total_size = sum(s.size or 0 for s in info.siblings if s.size)
 
-    if output == "json":
+    if output == "json" or json_mode():
         import json
         data = {
             "repo_id": ref.repo_id,
@@ -327,7 +335,9 @@ def _quick_inspect_hub(path: str, output: str = "text") -> None:
             "likes": info.likes,
             "tags": info.tags,
         }
-        console.print(json.dumps(data, indent=2))
+        publish(data)
+        if not json_mode():
+            console.print(json.dumps(data, indent=2))
         return
 
     # Rich formatted output
@@ -428,6 +438,7 @@ def inspect_cmd(
     if is_hf_url(path) and not quick:
         try:
             from huggingface_hub import HfApi
+
             from forge.hub import parse_hf_url
 
             ref = parse_hf_url(path)
@@ -455,7 +466,6 @@ def inspect_cmd(
             pass  # Continue with normal flow if size check fails
 
     from forge.inspect import InspectionOptions, Inspector
-
     from forge.io import is_remote_uri
 
     info = None
@@ -498,7 +508,7 @@ def inspect_cmd(
             console.print(f"[red]Error:[/red] {e}")
             raise typer.Exit(1)
 
-    if output == "json":
+    if output == "json" or json_mode():
         # Convert to JSON-serializable dict
         data = {
             "path": str(info.path),
@@ -542,7 +552,11 @@ def inspect_cmd(
             "sample_num_frames": info.sample_num_frames,
             "sample_language": info.sample_language,
         }
-        console.print(json.dumps(data, indent=2))
+        publish(data)
+        if json_mode() and generate_config:
+            _generate_config_template(info, generate_config)
+        if not json_mode():
+            console.print(json.dumps(data, indent=2))
         return
 
     # Rich formatted output
@@ -627,7 +641,7 @@ def inspect_cmd(
         _generate_config_template(info, generate_config)
 
 
-def _generate_config_template(info: "DatasetInfo", output_path: Path) -> None:
+def _generate_config_template(info: DatasetInfo, output_path: Path) -> None:
     """Generate a YAML config template based on dataset inspection.
 
     For MCAP sources, emits a topic config (drives the MCAP reader) since that
@@ -729,7 +743,7 @@ def _generate_config_template(info: "DatasetInfo", output_path: Path) -> None:
     console.print("[dim]Edit the file to customize camera/field mappings before conversion.[/dim]")
 
 
-def _generate_mcap_topic_config(info: "DatasetInfo", output_path: Path) -> None:
+def _generate_mcap_topic_config(info: DatasetInfo, output_path: Path) -> None:
     """Generate an MCAP topic config from a parsed channel inventory.
 
     Delegates to forge.formats.mcap.generate_config — the same heuristics
@@ -952,6 +966,7 @@ def convert_cmd(
             console.print(f"[red]Error:[/red] {e}")
             raise typer.Exit(1)
 
+    publish(result)
     # Show results
     console.print()
     if result.success:
@@ -1033,6 +1048,7 @@ def visualize_cmd(
     """
     from forge.core.exceptions import ForgeError
 
+    publish({"path": path, "backend": backend, "episode": episode})
     # Resolve path (supports hf:// URLs, registry IDs, and local paths)
     try:
         resolved_path = _resolve_dataset_path(path)
@@ -1100,7 +1116,7 @@ def visualize_cmd(
         else:
             # Matplotlib backend
             if resolved_compare:
-                console.print(f"[cyan]Opening comparison viewer:[/cyan]")
+                console.print("[cyan]Opening comparison viewer:[/cyan]")
                 console.print(f"  Left:  {resolved_path}")
                 console.print(f"  Right: {resolved_compare}")
             else:
@@ -1203,6 +1219,7 @@ def stats_cmd(
     # Aggregate stats
     stats = collector.aggregate()
 
+    publish(stats)
     # Display statistics
     console.print("[bold]Dataset Statistics[/bold]")
     console.print()
@@ -1507,6 +1524,7 @@ def export_video_cmd(
         raise typer.Exit(1)
 
     # Process episodes
+    exported = []
     for ep_idx in episode_indices:
         console.print(f"\n[bold]Episode {ep_idx}[/bold]")
 
@@ -1520,7 +1538,7 @@ def export_video_cmd(
         frames_by_camera: dict[str, list[np.ndarray]] = {}
         frame_count = 0
 
-        with console.status(f"[bold green]Loading frames...") as status:
+        with console.status("[bold green]Loading frames...") as status:
             for frame in ep.frames():
                 frame_count += 1
                 for cam_name, lazy_img in frame.images.items():
@@ -1571,7 +1589,10 @@ def export_video_cmd(
                 # Multiple cameras - export as grid by default
                 _export_grid_video(frames_by_camera, out_path, video_fps, encoder, console)
 
-    console.print()
+        exported.append(str(out_path))
+    publish({"files": exported})
+    if not exported:
+        raise typer.Exit(1)
     console.print("[green]Export complete![/green]")
 
 
@@ -1579,7 +1600,7 @@ def _export_grid_video(
     frames_by_camera: dict[str, list],
     output_path: Path,
     fps: float,
-    encoder: "VideoEncoder",
+    encoder: VideoEncoder,
     console: Console,
 ) -> None:
     """Export multiple cameras as a grid video.
@@ -1641,6 +1662,7 @@ def formats_cmd() -> None:
     """List supported formats."""
     from forge.formats import FormatRegistry
 
+    publish(FormatRegistry.list_formats())
     table = Table(title="Supported Formats")
     table.add_column("Format", style="cyan")
     table.add_column("Read", justify="center")
@@ -1680,7 +1702,7 @@ def hub_cmd(
         forge hub --download lerobot/pusht     # Download a specific dataset
     """
     try:
-        from huggingface_hub import HfApi, list_datasets
+        from huggingface_hub import list_datasets
     except ImportError:
         console.print("[red]Error:[/red] huggingface_hub is required for this command.")
         console.print("Install with: pip install huggingface_hub")
@@ -1694,6 +1716,7 @@ def hub_cmd(
         with console.status("[bold green]Downloading..."):
             try:
                 local_path = download_dataset(download)
+                publish({"path": local_path, "repo_id": download})
                 console.print(f"[green]Downloaded to:[/green] {local_path}")
                 console.print()
                 console.print("To inspect this dataset:")
@@ -1705,9 +1728,6 @@ def hub_cmd(
                 console.print(f"[red]Error downloading:[/red] {e}")
                 raise typer.Exit(1)
         return
-
-    # Search mode
-    api = HfApi()
 
     # Build search parameters
     search_params = {
@@ -1726,7 +1746,7 @@ def hub_cmd(
     if author:
         search_params["author"] = author
 
-    console.print(f"[cyan]Searching HuggingFace Hub...[/cyan]")
+    console.print("[cyan]Searching HuggingFace Hub...[/cyan]")
     if query:
         console.print(f"  Query: {query}")
     if author:
@@ -1739,6 +1759,10 @@ def hub_cmd(
         console.print(f"[red]Error searching:[/red] {e}")
         raise typer.Exit(1)
 
+    if json_mode():
+        publish([{"id": d.id, "downloads": d.downloads, "tags": d.tags,
+                  "updated": d.last_modified} for d in datasets])
+        return
     if not datasets:
         console.print("[yellow]No datasets found matching your criteria.[/yellow]")
         return
@@ -1836,7 +1860,7 @@ def local_cmd(
         console.print(
             f"[yellow]Cache directory does not exist:[/yellow] {cache_root}"
         )
-        raise typer.Exit(0 if output == "text" else 1)
+        raise typer.Exit(0 if output == "text" and not json_mode() else 1)
 
     datasets = list_local_datasets(cache_dir=cache_root, include_stubs=all_entries)
 
@@ -1854,7 +1878,7 @@ def local_cmd(
             except (ForgeError, Exception):
                 formats[ds.repo_id] = "unknown"
 
-    if output == "json":
+    if output == "json" or json_mode():
         data = {
             "cache_dir": str(cache_root),
             "count": len(datasets),
@@ -1872,6 +1896,7 @@ def local_cmd(
         }
         # Use plain print, not console.print, so Rich doesn't wrap long
         # paths and break json parsing.
+        publish(data)
         print(json.dumps(data, indent=2))
         return
 
@@ -2090,6 +2115,7 @@ def quality_cmd(
 
     # Determine the episode count for parallel chunking (only when needed).
     parallel_total = 0
+    errors = []
     if workers > 1:
         if sample > 0:
             parallel_total = sample
@@ -2154,14 +2180,17 @@ def quality_cmd(
         console.print(f"[red]Error reading dataset:[/red] {e}")
         raise typer.Exit(1)
     except KeyboardInterrupt:
+        if json_mode():
+            raise
         console.print("\n[yellow]Interrupted — showing partial results[/yellow]")
 
     report.num_episodes = len(report.per_episode)
     report.flagged_episodes = dict(flagged)
 
+    publish(report)
     if report.num_episodes == 0:
         console.print("[yellow]No episodes analyzed.[/yellow]")
-        raise typer.Exit(0)
+        raise typer.Exit(1 if errors else 0)
 
     # Aggregate scores
     import numpy as np
@@ -2367,6 +2396,8 @@ def quality_cmd(
             json.dump(report.flagged_episodes, f, indent=2)
         console.print(f"[green]Flagged episodes saved to:[/green] {export_flagged}")
 
+    if errors:
+        raise typer.Exit(1)
 
     if visualize:
         from forge.visualize.web_viewer import web_visualize
@@ -2532,6 +2563,7 @@ def filter_cmd(
 
     console.print()
 
+    publish(result)
     # Display results
     if dry_run:
         # Show table of episodes
@@ -2576,6 +2608,9 @@ def filter_cmd(
         padding=(1, 2),
     )
     console.print(panel)
+
+    if not result.success:
+        raise typer.Exit(1)
 
     if dry_run and output is None and result.episodes_excluded > 0:
         console.print(
@@ -2675,6 +2710,7 @@ def dedup_cmd(
 
     console.print()
 
+    publish(result)
     # Show duplicate clusters
     if result.clusters:
         table = Table(show_header=True, header_style="bold", title="Duplicate clusters")
@@ -2700,6 +2736,7 @@ def dedup_cmd(
             fresult = fengine.filter(source=resolved_path, output=output)
             output_written = fresult.success
             if fresult.errors:
+                result.errors.extend(fresult.errors)
                 for err in fresult.errors[:5]:
                     console.print(f"[red]Write error:[/red] {err}")
         except ForgeError as e:
@@ -2728,6 +2765,9 @@ def dedup_cmd(
             padding=(1, 2),
         )
     )
+
+    if result.errors or (not dry_run and result.dropped_ids and not output_written):
+        raise typer.Exit(1)
 
     if dry_run and result.num_duplicates > 0:
         console.print(
@@ -2758,6 +2798,7 @@ def registry_list_cmd(
         console.print(f"[red]Error loading registry:[/red] {e}")
         raise typer.Exit(1)
 
+    publish(entries)
     if not entries:
         console.print("[yellow]No datasets match the given filters.[/yellow]")
         raise typer.Exit(0)
@@ -2799,7 +2840,6 @@ def registry_info_cmd(
 ) -> None:
     """Show detailed metadata for a dataset."""
     from rich.panel import Panel
-    from rich.text import Text
 
     from forge.core.exceptions import DatasetNotFoundError
     from forge.registry import DatasetRegistry
@@ -2810,6 +2850,7 @@ def registry_info_cmd(
         console.print(f"[red]Error:[/red] {e}")
         raise typer.Exit(1)
 
+    publish(entry)
     lines: list[str] = []
     lines.append(f"[bold]{entry.name}[/bold]")
     lines.append(f"[dim]{entry.description}[/dim]")
@@ -2870,6 +2911,7 @@ def registry_search_cmd(
         console.print(f"[red]Error:[/red] {e}")
         raise typer.Exit(1)
 
+    publish(results)
     if not results:
         console.print(f"[yellow]No datasets matching '{query}'.[/yellow]")
         raise typer.Exit(0)
@@ -2899,6 +2941,7 @@ def registry_validate_cmd(
 
     registry_path = Path(path) if path else None
     result = validate_registry(path=registry_path, probe=probe)
+    publish(result)
 
     if result.errors:
         console.print(f"[red bold]Errors ({len(result.errors)}):[/red bold]")
@@ -2974,6 +3017,7 @@ def lint_cmd(
     linter = DatasetLinter(reader=reader)
     report = linter.lint_metadata(info, dataset_path=str(path))
 
+    publish(report)
     _color = {"error": "red", "warn": "yellow", "info": "dim"}
     if report.issues:
         # Group by code so a defect across 500 episodes prints once, not 500x.
@@ -3094,6 +3138,7 @@ def demo_cmd(
 
     console.print()
 
+    publish({"dataset_id": entry.id, "path": local_path})
     # Step 2: Inspect
     console.print("[bold]Step 2/3:[/bold] Inspecting dataset...")
     console.print()
@@ -3256,6 +3301,8 @@ def segment_cmd(
         console.print(f"[red]Error reading dataset:[/red] {e}")
         raise typer.Exit(1)
     except KeyboardInterrupt:
+        if json_mode():
+            raise
         console.print("\n[yellow]Interrupted — showing partial results[/yellow]")
 
     report.num_episodes = len(report.per_episode)
@@ -3269,6 +3316,7 @@ def segment_cmd(
     }
     report.compute_summary()
 
+    publish(report)
     if report.num_episodes == 0:
         console.print("[yellow]No episodes segmented.[/yellow]")
         raise typer.Exit(0)
@@ -3344,6 +3392,7 @@ def tokenize_list_cmd() -> None:
     """List registered action tokenizer strategies."""
     from forge.tokenize import TokenizerRegistry
 
+    publish(TokenizerRegistry.list_strategies())
     table = Table(title="Action Tokenizer Strategies")
     table.add_column("Strategy", style="cyan", no_wrap=True)
     table.add_column("Granularity", style="green")
@@ -3394,6 +3443,7 @@ def tokenize_compare_cmd(
             report = TokenizerComparator().compare_dataset(
                 resolved, strategies=names, sample=sample
             )
+        publish(report)
     except ForgeError as e:
         console.print(f"[red]Error:[/red] {e}")
         raise typer.Exit(1)
@@ -3466,6 +3516,7 @@ def tokenize_fit_cmd(
         console.print(f"[red]Error:[/red] {e}")
         raise typer.Exit(1)
 
+    publish({"strategy": strategy, "vocab_size": tok.vocab_size, "frames": corpus.shape[0], "path": out})
     console.print(
         f"[green]Fitted[/green] {strategy} (vocab={tok.vocab_size}) on "
         f"{corpus.shape[0]} frames → [cyan]{out}[/cyan]"
@@ -3537,6 +3588,7 @@ def tokenize_write_cmd(
         console.print(f"[red]Error:[/red] {e}")
         raise typer.Exit(1)
 
+    publish(result)
     console.print(
         f"[green]Wrote[/green] {result.num_episodes} episodes "
         f"({result.num_frames} frames) using {result.strategy}"
@@ -3549,11 +3601,14 @@ def version_cmd() -> None:
     """Show Forge version."""
     from forge import __version__
 
+    publish({"version": __version__})
     console.print(f"Forge v{__version__}")
 
 
 @app.callback()
-def main() -> None:
+def main(
+    machine_output: bool = typer.Option(False, "--json", help="Print a single JSON result, including errors."),
+) -> None:
     """Forge - The normalization layer for robotics data.
 
     Convert between RLDS, LeRobot, Zarr, and other robotics dataset formats.

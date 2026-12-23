@@ -125,3 +125,47 @@ class TestLeRobotV3RoundTrip:
                 f"episode {episode_index} decoded black frames (mean={mean})"
             )
 
+
+
+def test_scalar_outcomes_survive_round_trip(tmp_path):
+    import json
+
+    pq = pytest.importorskip("pyarrow.parquet")
+    frames = [
+        Frame(index=i, reward=i / 2, extras={"next.done": i == 2, "next.success": False})
+        for i in range(3)
+    ]
+    ep = Episode(episode_id="0", language_instruction="push", _frames_cache=frames)
+    LeRobotV3Writer().write_dataset(iter([ep]), tmp_path)
+    reader = LeRobotV3Reader()
+    info = reader.inspect(tmp_path)
+    assert info.has_rewards and info.has_success_labels
+    keys = ["next.reward", "next.done", "next.success"]
+    assert not set(keys).intersection(info.observation_schema)
+    restored = list(next(reader.read_episodes(tmp_path)).frames())
+    assert [f.reward for f in restored] == [0, 0.5, 1]
+    assert [f.is_terminal for f in restored] == [False, False, True]
+    assert [f.extras for f in restored] == [f.extras for f in frames]
+    table = pq.read_table(next(tmp_path.glob("data/*/*.parquet")), columns=keys)
+    assert [str(t) for t in table.schema.types] == ["float", "bool", "bool"]
+    stats = json.loads((tmp_path / "meta/stats.json").read_text())
+    assert stats["next.reward"]["mean"] == [0.5]
+    assert stats["next.success"]["max"] == [0]
+
+
+@pytest.mark.parametrize("field", ["state", "action"])
+def test_reject_dimension_change_before_writing(tmp_path, field):
+    pytest.importorskip("pyarrow")
+    from forge.core.exceptions import ConversionError
+
+    writer = LeRobotV3Writer()
+    writer.begin(tmp_path)
+    for size in (2, 3):
+        frame = Frame(index=0, **{field: np.ones(size)})
+        ep = Episode(episode_id=str(size), language_instruction="push", _frames_cache=[frame])
+        if size == 2:
+            writer.write_episode(ep, tmp_path)
+        else:
+            with pytest.raises(ConversionError, match=rf"frame 0: .*{field} has shape"):
+                writer.write_episode(ep, tmp_path)
+    assert len(list(tmp_path.glob("data/*/*.parquet"))) == 1

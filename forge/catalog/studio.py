@@ -114,7 +114,7 @@ def _build_data(catalog: Catalog, threshold: float, max_thumbnails: int):
         """
         SELECT e.episode_id, e.task, e.robot, e.language_instruction AS instr,
                e.num_frames, e.fps, e.duration_s, e.source_format, e.content_hash,
-               q.overall_score AS score, c.label AS label
+               q.overall_score AS score, c.label AS label, c.reason_code, c.reason, c.labeled_by
         FROM episodes e
         LEFT JOIN v_latest_quality q USING(episode_id)
         LEFT JOIN v_curation c USING(episode_id)
@@ -152,7 +152,7 @@ def _build_data(catalog: Catalog, threshold: float, max_thumbnails: int):
     ordered += [e["episode_id"] for e in eps]
     seen: set[str] = set()
     thumb_ids: list[str] = []
-    for eid in ordered:
+    for eid in ordered if max_thumbnails > 0 else ():
         if eid not in seen:
             seen.add(eid)
             thumb_ids.append(eid)
@@ -177,6 +177,9 @@ def _build_data(catalog: Catalog, threshold: float, max_thumbnails: int):
                 "dur": _fmt_dur(e["duration_s"]),
                 "fmt": e["source_format"],
                 "label": e["label"],
+                "reason_code": e["reason_code"],
+                "reason": e["reason"],
+                "labeled_by": e["labeled_by"],
             }
             for e in eps
         ],
@@ -224,7 +227,7 @@ def generate_studio(
         if e["id"] in thumbs:
             e["thumb"] = thumbs[e["id"]]
 
-    payload = json.dumps(data)
+    payload = json.dumps(data).replace("<", r"\u003c")
     thumb_json = json.dumps(thumbs)
     doc = _HTML.replace("/*__DATA__*/", payload).replace("/*__THUMBS__*/", thumb_json)
     doc = doc.replace("__CATALOG__", html.escape(catalog.root_uri))

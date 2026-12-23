@@ -116,7 +116,7 @@ DEDUP_EDGES_SCHEMA = pa.schema(
         pa.field("episode_b", pa.string(), nullable=False),
         pa.field("similarity", pa.float32(), nullable=False),
         pa.field("model_id", pa.string(), nullable=False),
-        pa.field("method", pa.string(), nullable=False),  # ann-cosine | exact-hash
+        pa.field("method", pa.string(), nullable=False),  # exact-cosine | ann-cosine | exact-hash
         pa.field("computed_at", pa.timestamp("us", tz="UTC"), nullable=False),
     ]
 )
@@ -128,6 +128,7 @@ CURATION_LABELS_SCHEMA = pa.schema(
         pa.field("episode_id", pa.string(), nullable=False),
         pa.field("label", pa.string(), nullable=False),  # approved | rejected | held
         pa.field("reason", pa.string()),
+        pa.field("reason_code", pa.string()),
         pa.field("labeled_by", pa.string(), nullable=False),  # user or policy:<name>
         pa.field("labeled_at", pa.timestamp("us", tz="UTC"), nullable=False),
     ]

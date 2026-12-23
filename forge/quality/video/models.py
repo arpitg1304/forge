@@ -69,6 +69,7 @@ class CameraVideoQuality:
     blurry_fraction: float | None = None
 
     # Exposure
+    black_frames: int = 0
     mean_luma: float | None = None
     overexposed_fraction: float | None = None
     underexposed_fraction: float | None = None

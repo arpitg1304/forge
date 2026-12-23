@@ -1,17 +1,8 @@
 # `forge.catalog`
 
-An append-only, queryable registry of episodes — the system-of-record layer for
-Forge. This is **Phase 1** of the [Forge Data Engine design](../../docs/forge_data_engine_design.md):
-the `episodes` and `quality_scores` tables plus ingest, query, and stats.
+Forge stores robot episodes, quality scores, embeddings, duplicate pairs and review decisions in Parquet. Query them locally with DuckDB or browse a [Studio report](../../README.md#4-studio). See the [quickstart](../../README.md#quickstart) for a complete Hub example.
 
-## Why
-
-Forge on its own operates one dataset at a time. Labs that collect thousands of
-episodes a day need a single growing corpus where every episode is registered
-once, annotated with derived signals (quality now; embeddings/dedup later), and
-queryable for curation. The catalog is that corpus.
-
-Design commitments (Phase 1 slice of them):
+## Storage guarantees
 
 - **Append-only & immutable.** Raw data is never touched; derived facts are
   versioned annotations. Every write is a new part-file; nothing is rewritten.
@@ -19,8 +10,8 @@ Design commitments (Phase 1 slice of them):
   DuckDB. No database to run.
 - **Open & portable.** Plain partitioned Parquet — readable by pandas / Polars /
   Spark without Forge.
-- **Local or cloud, identical.** Local dir, `s3://`, `gs://`, or `memory://`
-  behave the same (fsspec under the hood).
+- **Local or cloud.** Catalogs support local directories, `s3://`, `gs://` and
+  `memory://` through fsspec. Only local ingests coordinate overlapping writes.
 
 ## Architecture
 
@@ -48,6 +39,18 @@ Strict division of labor:
 
 > **Invariant:** nothing outside `writer.py` writes catalog files; nothing reads
 > catalog data except through `Catalog.sql()`.
+
+## Sampling and concurrent ingest
+
+`forge ingest hf://lerobot/pusht -c ./catalog --limit 100 --seed 42` samples
+each source before checking existing hashes. Hub LeRobot v3 sources use
+metadata and projected Parquet reads. The original URI is kept for embedding.
+Omit the seed to take a prefix. Omit both options to ingest every episode.
+
+Local ingests may score concurrently. A short file lock protects hash rechecks
+and commits, so overlapping selections register each episode once. Readers
+use one manifest snapshot per query. Object-store catalogs do not have a
+distributed lock. Use non-overlapping selections there.
 
 ## Storage layout
 
@@ -128,8 +131,10 @@ cat.sql("SELECT task, count(*) FROM episodes GROUP BY task")   # -> pyarrow.Tabl
   similarity, model_id, method)`, canonical order `a < b`. Which episode "wins"
   is decided at curation, never baked into the edge. `forge catalog dedup`
   computes them from the Phase 2 embeddings (cosine, max over shared cameras;
-  idempotent). Brute-force is sub-second at lab scale; past ~20k episodes an
-  ANN pass is the scale path (skipped-with-warning until then).
+  idempotent). Exact cosine runs in upper-triangular blocks with no episode cap.
+  `--block-size` defaults to 2048. Smaller blocks reduce temporary memory.
+  Compute remains quadratic. Memory also scales with the vectors and the
+  number of matching pairs. See the [benchmark commands](../../bench/README.md).
 - **`curation_labels`** — an append-log of decisions (`approved` / `rejected` /
   `held`); latest row wins per episode, history preserved. `forge curate`
   selects episodes three ways — a SQL `--where` predicate, an explicit `--ids`
@@ -139,6 +144,10 @@ cat.sql("SELECT task, count(*) FROM episodes GROUP BY task")   # -> pyarrow.Tabl
   survivors approved, losers rejected. `forge search --save sel.json` and
   Studio's dedup tab both emit the `{episode_ids, source}` selection file that
   `--from` consumes, and the `source` is recorded in `labeled_by` for provenance.
+- **Review reasons** default to `explicit_selection`, `filter_match` or
+  `all_episodes`. Use `--reason-code` to override the selection code and
+  `--reason` for notes. Dedup rejections use `near_duplicate` and record the
+  policy in `labeled_by`. Older label rows return null codes.
 - **`forge studio`** ([studio.py](studio.py)) renders a self-contained, themed
   HTML app (Overview · Corpus · Dedup review · Snapshot) from real catalog data
   and embedded video thumbnails — the design system matches the Forge Studio
@@ -163,7 +172,7 @@ forge catalog stats -c forge/catalog/catalog_example_droid_100
 
 Snapshots + training-set export (Phase 4: `forge snapshot create/materialize`);
 frame/segment-level embeddings and Lance/ANN for >100k episodes (Phase 5);
-distributed execution, locking, compaction, and gc. The manifest convention is
+distributed execution, distributed locking, compaction, and gc. The manifest convention is
 in place so gc becomes possible later, but it is not implemented.
 
 ## Quality scorer compatibility
