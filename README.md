@@ -166,11 +166,13 @@ forge tokenize write ./my_dataset ./tokenized --strategy openvla-bins
 **Visualize** in the browser (default, no install), matplotlib, OpenCV or [Rerun](https://rerun.io) (cameras and time series on one timeline).
 
 ```bash
-forge visualize pusht
+forge visualize hf://lerobot/aloha_mobile_shrimp --samples 10
 forge visualize pusht --backend rerun --segment
 ```
 
-![Rerun viewer showing a camera stream alongside action and state time series](docs/assets/rerun_viz.png)
+![Forge Visualize showing Mobile ALOHA tipping a bowl over a pan from three cameras, with synchronized action and state plots](docs/assets/forge_visualize.png)
+
+[Mobile ALOHA](https://huggingface.co/datasets/lerobot/aloha_mobile_shrimp) · Episode 0 · Frame 1045 (20.88 s)
 
 Details: [segment](forge/segment/README.md) · [tokenize](forge/tokenize/README.md).
 
