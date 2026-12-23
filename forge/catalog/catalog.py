@@ -342,12 +342,15 @@ class Catalog:
         """
         con = self._connect()
         try:
-            result = con.execute(query)
-            # Fully materialize before closing the connection (unlike .arrow(),
-            # which can return a lazy reader). to_arrow_table() is the current
-            # name; fetch_arrow_table() is the pre-1.3 spelling.
-            to_arrow = getattr(result, "to_arrow_table", None) or result.fetch_arrow_table
-            return to_arrow()
+            # Query the relation directly to avoid a second copy through
+            # DuckDB's DB-API cursor. Materialize before closing the connection.
+            relation = con.sql(query)
+            if relation is None:
+                raise CatalogError("Expected a query that returns rows")
+            if hasattr(relation, "to_arrow_table"):
+                return relation.to_arrow_table()
+            arrow = relation.arrow()
+            return arrow.read_all() if hasattr(arrow, "read_all") else arrow
         finally:
             con.close()
 
