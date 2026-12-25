@@ -194,3 +194,50 @@ Check the [archive](curation_cpu/manifest.json) with
 checks file hashes, batch counts, planted-pair outcomes and trial summaries,
 and recalculates every precision, recall and F1 value from the saved cosine
 matrices. The archive contains no video, model weights or catalog dumps.
+
+## Motion verification
+
+The [opt-in curation check](../../forge/catalog/README.md#verify-motion-before-rejecting-visually-similar-episodes)
+in `c4bab3f` compares robot state after visual retrieval. The original 12
+episodes per dataset were used for development. We repeated the five query
+variants on the next 12 per dataset, with no episode overlap. The holdout
+measures new takes from the same collections, with the same cameras and
+model. Each row below has 60 positive and 660 negative query–source pairs.
+These are pair counts before applying a curation policy.
+
+| Dataset and split | Visual threshold | Correct matches before → after | False matches before → after |
+|---|---:|---:|---:|
+| [Coffee, original](curation_cpu/aloha_static_coffee-motion.json) | 0.97 | 48 → 48 | 527 → 0 |
+| [DROID, original](curation_cpu/droid_100-motion.json) | 0.97 | 48 → 48 | 0 → 0 |
+| [Coffee, holdout](curation_cpu/aloha_static_coffee-holdout-motion.json) | 0.97 | 48 → 48 | 519 → 0 |
+| [DROID, holdout](curation_cpu/droid_100-holdout-motion.json) | 0.97 | 48 → 48 | 0 → 0 |
+| Coffee, holdout | 0.90 | 60 → 60 | 660 → 0 |
+| DROID, holdout | 0.90 | 57 → 57 | 14 → 0 |
+
+At 0.97, the holdout retained 96 of 120 known copies. A lower visual
+threshold of 0.90 admitted 117 of 120, with no false matches after
+verification in this sample. This is an exploratory threshold sweep. For
+coffee at 0.90 every pair passed the visual stage, so all discrimination
+came from the state check. More candidates also increase verification cost.
+
+**What the labels mean.** Exact, dimmed and JPEG queries reuse the original
+state trace. Temporal crops use the corresponding state slice. The verifier
+does not receive the source ID as a feature. This is a favorable test for
+copies with synchronized telemetry. It does not establish performance on
+independent captures, different sample rates, duplicate video with unrelated
+states, or demonstrations that are semantically redundant. In a real catalog
+ingest may already skip identical proprioception hashes. The controlled
+benchmark evaluates the matching stage separately.
+
+**Sensitivity.** Across all 48 episodes, the state check confirmed zero
+time-reversed traces, 48 of 48 with Gaussian noise at 1% of each channel's
+standard deviation, and zero of 48 at 5%. These checks use seed 42 and test
+motion alone. The largest channel error determines the outcome, so noisy
+copies can be missed. Preview decisions on a small selection before applying
+labels. The default visual threshold and visual-only behavior remain unchanged.
+
+The [archive manifest](curation_cpu/manifest.json) links the measurements
+to their source revisions. The [benchmark guide](../../bench/README.md#motion-verification)
+includes reproduction commands. Offline verification recomputes the aggregated
+pair counts from saved visual scores and alignment errors and checks that the
+holdout and original episode IDs are disjoint within each dataset.

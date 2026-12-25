@@ -43,6 +43,18 @@
         "droid_100-siglip.json",
         "quality-v3.json"
       ]
+    },
+    {
+      "revision": "c4bab3fa58a8a0240131ff34eecf796da09ae4a1",
+      "description": "Motion verification on original and disjoint holdout episodes with SigLIP on MPS",
+      "files": [
+        "aloha_static_coffee-holdout-motion.json",
+        "aloha_static_coffee-holdout-siglip.json",
+        "aloha_static_coffee-motion.json",
+        "droid_100-holdout-motion.json",
+        "droid_100-holdout-siglip.json",
+        "droid_100-motion.json"
+      ]
     }
   ],
   "sha256": {
@@ -67,6 +79,12 @@
     "sparse/1000000-128.json": "c7e89d2e79a96f666962dfcedb76248f7fa725e48769db6954b754e69e9896d0",
     "sparse/250000-128.json": "cf6518c4620e44fbcf7abbd6095f56fc2989e0aa5f760bc7544dfb07d47c8737",
     "sparse/500000-128.json": "4648ee14458ff618d44c45437ac458995e766fab3de16a26473170e4251e9494",
-    "sparse/50415-128.json": "33f25a599ec0e9c90e8d3686b7b281f6ef1ded12fe1ee2e16fff07c10d440afc"
+    "sparse/50415-128.json": "33f25a599ec0e9c90e8d3686b7b281f6ef1ded12fe1ee2e16fff07c10d440afc",
+    "aloha_static_coffee-holdout-motion.json": "a7548b651eaa2cbcc9e1c776e423d73c8b69f81dadb3151574919a753b02ba38",
+    "aloha_static_coffee-holdout-siglip.json": "8aa3f20501fe2aebb93ebd76f20bdeca1f65b27753b265bc7040af6884c80cc6",
+    "aloha_static_coffee-motion.json": "b536f8c6ae3debf6bd967bc36e97d57d9e407d9a85cf16314afa88cdc9b49ac2",
+    "droid_100-holdout-motion.json": "0cea1288a9ba2a7916c328dde2c8794c510860ebffe6ce4272ec55c57c921282",
+    "droid_100-holdout-siglip.json": "4ef05a9da5dd1bc4d05d12ed7656b0abe22953f344cfc2659e5e50fde5c04a29",
+    "droid_100-motion.json": "38cb24b1adb3bed21c1cb5e9e3691e14cd702b14e511ff505e1e1b8ac84ed729"
   }
 }
