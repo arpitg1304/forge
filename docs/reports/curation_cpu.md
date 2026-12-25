@@ -304,3 +304,80 @@ and rejected pairs at 0.97, so unchanged decisions provide limited evidence
 for borderline cases. The experimental `siglip-so400m-fp16` model uses a
 separate catalog ID. FP32 remains the default. CUDA performance and accuracy
 on larger samples remain unmeasured.
+
+## Noisy crop validation
+
+The previous 7.5% limit used only movement visible in the overlap. A crop
+can discard a joint’s largest movement even though sensor noise stays the
+same. With `--verify-motion --allow-motion-noise`, unequal-length traces can
+now use the longer take’s standard deviation, capped at twice the aligned
+scale. The diffuse-noise checks still apply. Strict verification is unchanged.
+
+Each query drops 10% at both ends after adding independent Gaussian noise
+at 5% of each original channel’s standard deviation. The first 24 episodes
+per dataset replay the earlier controls. The next 24 use a new seed and
+were excluded from that experiment.
+
+| Source | First 24, previous → updated | Next 24, previous → updated |
+| --- | ---: | ---: |
+| [DROID](curation_cpu/droid_100-crops.json) | 7 → 23 | 18 → 23 |
+| [ALOHA coffee](curation_cpu/aloha_static_coffee-crops.json) | 10 → 19 | 4 → 17 |
+| Total | 17 → 42 of 48 | 22 → 40 of 48 |
+
+Of 2,208 directed different-take comparisons, 1,417 were evaluated and
+791 lacked sufficient evidence. None were confirmed. The verifier also
+declined all 480 controls across offsets, drift, spikes, reversals and 10%
+noise. These are injected perturbations of real states. The comparison
+isolates motion verification and does not measure end-to-end visual recall.
+
+## Sustained DROID precision check
+
+The full local DROID 100 snapshot yielded 300 camera vectors from 1,113
+sampled images in 93 vision calls. Each process warmed the pinned SigLIP
+model once, then embedded all 100 episodes at 0.15 Hz, using batches of 12
+and prefetch. The clock includes reading, text inference and catalog writes.
+It excludes loading the model, ingest and scoring. Peak process RSS includes
+setup through embedding and does not capture all Metal allocations.
+
+| Vision precision | Elapsed (s) | Images/s | Peak RSS (MiB) |
+| --- | ---: | ---: | ---: |
+| [FP32](curation_cpu/droid_100-sustained-fp32.json) | 168.83 | 6.59 | 889.2 |
+| [FP16](curation_cpu/droid_100-sustained-fp16.json) | 97.43 | 11.42 | 898.1 |
+
+FP16 processed 1.73 times as many images per second in this comparison.
+FP32 ran first and the OS cache was uncontrolled. The [threshold sweep](curation_cpu/droid_100-thresholds.json)
+compares 4,950 distinct pairs by content hash, taking the highest shared
+camera cosine. Gains and losses are relative to FP32. The last column counts
+changes among pairs whose FP32 score was within 0.001 of the cutoff.
+
+| Threshold | FP32 pairs | FP16 pairs | Gained | Lost | Changed near cutoff |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 0.85 | 1,929 | 1,896 | 64 | 97 | 21 of 89 |
+| 0.88 | 809 | 792 | 43 | 60 | 17 of 58 |
+| 0.90 | 301 | 305 | 31 | 27 | 14 of 40 |
+| 0.92 | 54 | 55 | 7 | 6 | 4 of 10 |
+| 0.94 | 12 | 12 | 1 | 1 | 1 of 4 |
+| 0.95 | 3 | 1 | 0 | 2 | 1 of 1 |
+| 0.97 | 0 | 0 | 0 | 0 | 0 of 0 |
+
+The maximum absolute score difference was 0.06461. Even at 0.94, identical
+counts hid a change in pair identity. The default 0.97 cutoff had no nearby
+pairs. These results measure agreement on candidate pairs without ground
+truth for whether the demonstrations are duplicates. Keep FP32 as the
+reference and validate the intended threshold on representative recordings.
+
+### Repeatability limitation
+
+A [second FP16 process](curation_cpu/droid_100-sustained-fp16-repeat.json)
+took 97.25 seconds (11.45 images/s, 900.4 MiB peak RSS). Despite similar
+throughput, [39 decisions changed](curation_cpu/droid_100-repeat-thresholds.json)
+at 0.90, with seven gains and 32 losses. The maximum absolute cosine change
+between FP16 runs was 0.03035. Both runs had zero matches at 0.97.
+
+Two independent decode passes over all 1,113 sampled images produced
+identical ordered digests ([first](curation_cpu/droid_100-pixels-1.json),
+[second](curation_cpu/droid_100-pixels-2.json)). These separate checks do
+not establish which pixels reached the model during the timed runs. The
+cause remains unresolved. The observed FP32–FP16 differences cannot be
+attributed to precision alone. Avoid automatic rejection using experimental
+FP16 scores until repeatability is established for the intended workload.

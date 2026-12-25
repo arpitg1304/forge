@@ -1,0 +1,94 @@
+{
+  "pairs": 4950,
+  "max_change": 0.030350565910339355,
+  "thresholds": {
+    "0.85": {
+      "baseline": 1896,
+      "candidate": 1891,
+      "gained": 50,
+      "lost": 55,
+      "within_001": 92,
+      "changed_within_001": 30
+    },
+    "0.88": {
+      "baseline": 792,
+      "candidate": 782,
+      "gained": 31,
+      "lost": 41,
+      "within_001": 73,
+      "changed_within_001": 19
+    },
+    "0.9": {
+      "baseline": 305,
+      "candidate": 280,
+      "gained": 7,
+      "lost": 32,
+      "within_001": 39,
+      "changed_within_001": 14
+    },
+    "0.92": {
+      "baseline": 55,
+      "candidate": 50,
+      "gained": 1,
+      "lost": 6,
+      "within_001": 13,
+      "changed_within_001": 2
+    },
+    "0.94": {
+      "baseline": 12,
+      "candidate": 13,
+      "gained": 1,
+      "lost": 0,
+      "within_001": 3,
+      "changed_within_001": 0
+    },
+    "0.95": {
+      "baseline": 1,
+      "candidate": 2,
+      "gained": 1,
+      "lost": 0,
+      "within_001": 1,
+      "changed_within_001": 1
+    },
+    "0.97": {
+      "baseline": 0,
+      "candidate": 0,
+      "gained": 0,
+      "lost": 0,
+      "within_001": 0,
+      "changed_within_001": 0
+    },
+    "0.98": {
+      "baseline": 0,
+      "candidate": 0,
+      "gained": 0,
+      "lost": 0,
+      "within_001": 0,
+      "changed_within_001": 0
+    },
+    "0.99": {
+      "baseline": 0,
+      "candidate": 0,
+      "gained": 0,
+      "lost": 0,
+      "within_001": 0,
+      "changed_within_001": 0
+    },
+    "0.995": {
+      "baseline": 0,
+      "candidate": 0,
+      "gained": 0,
+      "lost": 0,
+      "within_001": 0,
+      "changed_within_001": 0
+    },
+    "0.999": {
+      "baseline": 0,
+      "candidate": 0,
+      "gained": 0,
+      "lost": 0,
+      "within_001": 0,
+      "changed_within_001": 0
+    }
+  }
+}

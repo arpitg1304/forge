@@ -67,6 +67,27 @@
         "droid_100-fp16.json",
         "droid_100-noise.json"
       ]
+    },
+    {
+      "revision": "abf4e25c222c6474e7affe801e0db67753737533",
+      "description": "Isolated 100-episode precision sweep and noisy crop validation",
+      "files": [
+        "aloha_static_coffee-crops.json",
+        "droid_100-crops.json",
+        "droid_100-sustained-fp16.json",
+        "droid_100-sustained-fp32.json",
+        "droid_100-thresholds.json"
+      ]
+    },
+    {
+      "revision": "a6ddb0c5e524eb2cbfcfaa07d4848824c99204c7",
+      "description": "Same-precision comparison and independent decode checks",
+      "files": [
+        "droid_100-pixels-1.json",
+        "droid_100-pixels-2.json",
+        "droid_100-repeat-thresholds.json",
+        "droid_100-sustained-fp16-repeat.json"
+      ]
     }
   ],
   "sha256": {
@@ -103,6 +124,15 @@
     "aloha_static_coffee-noise.json": "86b8748fe7faa3f247049b2588f8ec80cf7d8b805ff7ee1caaceede3e43f7236",
     "droid_100-embedding.json": "bda810bda0f4fbb083405bc977960a6bb0768427da6436a541c906b4f28f97cf",
     "droid_100-fp16.json": "0d894f218fb7d454201f88632e4c24b933412649f54421a856b3f45da3d7c159",
-    "droid_100-noise.json": "ad08d46bf490acef002225f797019bc5dfb2a7b546ad8490263dd8de58f8b2e0"
+    "droid_100-noise.json": "ad08d46bf490acef002225f797019bc5dfb2a7b546ad8490263dd8de58f8b2e0",
+    "aloha_static_coffee-crops.json": "7169895f1434020814d07be32cdeb49113ee260d934c3172c422831b3e9c8f3c",
+    "droid_100-crops.json": "29678d623d200b14cb583a12d3431984df4f2bb739b4e11f466201dd431aaa45",
+    "droid_100-sustained-fp16.json": "83abcb2d6be7176ab37db1064359e2511dee6ea1128d49e33327665c90e88c7d",
+    "droid_100-sustained-fp32.json": "543e928de6ad89b10050ca76cdfad3a40f653b26664b266bcffce8eeea81ff73",
+    "droid_100-thresholds.json": "81b4758f3e8e8d5786a2203a9a8a6e7c79ea70aec0049cd25c1266869f97e8af",
+    "droid_100-pixels-1.json": "bc26d6e676e1ee178d4faf9c1eb69beb9e6c845d441dab44d2f4b5175cb660f0",
+    "droid_100-pixels-2.json": "bc26d6e676e1ee178d4faf9c1eb69beb9e6c845d441dab44d2f4b5175cb660f0",
+    "droid_100-repeat-thresholds.json": "6bd8091454d4735b02855866d1a09a861a233490a4c1bad758753cff972e7a4a",
+    "droid_100-sustained-fp16-repeat.json": "2efc683b0c807a300de01584ab69e0881cd4b0c52a3cbe5784ca18898bfc8252"
   }
 }

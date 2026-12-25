@@ -237,6 +237,8 @@ forge search "picks up the red cup" -c ./forge-catalog --top 10
 forge search --like <episode_id> -c ./forge-catalog        # visually similar episodes
 ```
 
+For higher throughput, try `--image-batch-size 12 --prefetch`. On [100 DROID episodes](docs/reports/curation_cpu.md#sustained-droid-precision-check), experimental `--model siglip-so400m-fp16` reached 11.42 images/s on an M5 Pro versus 6.59 with FP32. At a 0.90 cutoff, two FP16 runs disagreed on 39 of 4,950 pairs. FP32 remains the default.
+
 Vectors are versioned per model (`siglip-so400m@<ckpt-hash>`). Details: [forge/embed/README.md](forge/embed/README.md).
 
 ### 3. Dedup and curate
@@ -258,7 +260,7 @@ Policies: `keep-higher-quality`, `keep-longer`, `keep-first`.
 
 Catalog dedup compares embeddings in blocks, removing the 20,000-episode cap. A smaller `--block-size` reduces temporary memory use. Comparison time still grows quadratically.
 
-On an M5 Pro, Forge compared 500,000 synthetic 128-dimensional vectors in 53.87 seconds and recovered all 500 planted pairs without extra matches. [Tests on real camera footage](docs/reports/curation_cpu.md#controlled-copy-retrieval) showed that different takes of the same task can look very similar. Review matches in Studio before using `--dedup` to reject episodes. For local recordings, add [`--verify-motion --dry-run`](forge/catalog/README.md#verify-motion-before-rejecting-visually-similar-episodes) to preview which pairs also match in robot state over time.
+On an M5 Pro, Forge [compared one million synthetic 128-dimensional vectors](docs/reports/curation_cpu.md#sparse-exact-comparison) in 277.46 seconds and recovered all 500 planted pairs without extra matches. [Tests on real camera footage](docs/reports/curation_cpu.md#controlled-copy-retrieval) showed that different takes of the same task can look very similar. Review matches in Studio before using `--dedup` to reject episodes. For local recordings, add [`--verify-motion --dry-run`](forge/catalog/README.md#verify-motion-before-rejecting-visually-similar-episodes) to preview which pairs also match in robot state over time.
 
 ### 4. Studio
 

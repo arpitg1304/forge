@@ -1,6 +1,6 @@
 # Quality validation and benchmarks
 
-[Mac curation benchmarks](curation_cpu.md) · DROID streaming, synthetic deduplication and controlled quality checks.
+[Mac curation benchmarks](curation_cpu.md) · DROID streaming, synthetic deduplication, SigLIP precision, motion verification and quality checks.
 
 ## PR validation — October 17, 2026
 
