@@ -59,6 +59,10 @@ def _collect_pairs(ids, vectors, threshold, block_size, pair_sim):
             mask = sim >= threshold
             if i == j:
                 mask = np.triu(mask, k=1)
+            # Empty tiles dominate sparse catalogs. Avoid enumerating the
+            # coordinates of every tile when a fast reduction suffices.
+            if not mask.any():
+                continue
             for x, y in zip(*np.nonzero(mask)):
                 a, b = ids[i + x], ids[j + y]
                 if a == b:
