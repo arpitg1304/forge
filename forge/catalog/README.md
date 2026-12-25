@@ -132,6 +132,10 @@ cat.sql("SELECT task, count(*) FROM episodes GROUP BY task")   # -> pyarrow.Tabl
   is decided at curation, never baked into the edge. `forge catalog dedup`
   computes them from the Phase 2 embeddings (cosine, max over shared cameras;
   idempotent). Exact cosine runs in upper-triangular blocks with no episode cap.
+  Forge normalizes pooled vectors before comparison. Older builds used raw
+  dot products for pooled vectors. Existing edge rows are immutable and
+  rerunning dedup does not replace them. Use a fresh catalog for a clean
+  comparison when older edges are present.
   `--block-size` defaults to 2048. Smaller blocks reduce temporary memory.
   Compute remains quadratic. Memory also scales with the vectors and the
   number of matching pairs. See the [benchmark commands](../../bench/README.md).
@@ -177,9 +181,61 @@ in place so gc becomes possible later, but it is not implemented.
 
 ## Quality scorer compatibility
 
-New scores use `q-v2-proprio`. Gripper channels and physical command limits are
+New scores use `q-v3-proprio`. Gripper channels and physical command limits are
 explicit, and unsupported motion can leave `overall_score` null. Existing rows
 remain available with their original scorer version. Recompute quality reports
 and recalibrate thresholds before comparing old and new results. Re-ingesting
 an unchanged episode does not automatically refresh its catalog score. Detailed
 quality events are stored in report exports; see the [quality guide](../quality/README.md).
+
+## Verify motion before rejecting visually similar episodes
+
+For repeated takes with similar camera views, preview a selection from a local
+catalog with one embedding model. Use a selection with the same robot,
+state channels, units and sample rate.
+
+```bash
+forge curate -c ./catalog --from selection.json --dedup 0.97 \
+  --verify-motion --dedup-policy keep-longer --dry-run --json
+```
+
+Inspect `motion_matches` for the proposed winner, rejected ID, visual cosine
+and normalized error. Remove `--dry-run` to append labels. **All survivors
+receive the requested label** (default `approved`), including episodes without
+comparable motion. Use `--label held` to leave survivors for review. A selection
+file can also provide a label. The rejection reason includes the retained ID
+and both measurements under `motion_verified_duplicate`.
+
+- This mode recomputes visual candidates inside the selection. It neither
+  reads nor adds stored visual edges. A rejected episode cannot reject another.
+  The default visual-only workflow and Studio edge list stay unchanged.
+- Forge reopens local sources and checks the ingest hash. Changed or missing
+  source episodes and remote paths stop the operation before labels are written.
+  Candidate states are held in memory. Start with a small selection.
+- It requires at least 16 frames, finite states and timestamps, regular timing
+  within 10% of the nominal interval, equal FPS and state width, matching robot
+  metadata and two varying channels. Matching metadata alone cannot establish
+  channel semantics. Missing evidence cannot confirm a rejection.
+- The shorter take must cover at least 75% of the longer one. Forge searches
+  contiguous offsets using up to 64 samples and checks the best offset using
+  all frames. The largest per-channel RMS difference must be at most 5% of
+  the larger aligned standard deviation (floor 0.000001). This favors close
+  copies and trims. Resampling, drift and sensor noise can prevent matches.
+
+See the [controlled evaluation](../../docs/reports/curation_cpu.md#motion-verification).
+
+### Noisy state recordings
+
+For synchronized copies with small independent sensor errors, preview with
+`--verify-motion --allow-motion-noise --dry-run`. Strict matches are unchanged.
+This option lets an alignment with at least 64 frames exceed 5% normalized
+RMS error up to 7.5% if each channel above 5% has diffuse residuals. For
+unequal lengths, the scale may increase to the longer take’s full standard
+deviation, capped at twice the aligned scale. The reported error always uses
+the aligned scale, so an accepted crop can report up to 15% error. After
+scaling those residuals to unit RMS, the largest magnitude must be at most
+5, and the absolute mean and absolute mean product of adjacent samples must
+each be at most 4 divided by the square root of the frame count. These are
+heuristics. Review candidates before writing labels. The option does not
+compensate for clock drift or resampling. A temporal trim can substantially
+change a channel's standard deviation and prevent a match.

@@ -2230,7 +2230,7 @@ def quality_cmd(
     lines: list[str] = []
     display_score = f"{score:.1f} / 10" if score is not None else "N/A — review diagnostic events"
     lines.append(f"Heuristic Quality Score: [{score_color}]{display_score}[/{score_color}]")
-    lines.append(f"[dim]q-v2-proprio · {len(scores)}/{report.num_episodes} episodes scored; not a task-success grade[/dim]")
+    lines.append(f"[dim]q-v3-proprio · {len(scores)}/{report.num_episodes} episodes scored; not a task-success grade[/dim]")
     lines.append("")
 
     # Subscores with bar visualization

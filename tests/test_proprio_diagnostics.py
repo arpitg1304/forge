@@ -143,7 +143,7 @@ def test_roundtrip_preserves_events_status_and_static(tmp_path):
     assert loaded.static == eq.static
     assert loaded.metric_status == eq.metric_status
     assert loaded.subscores == eq.subscores
-    assert loaded.scorer_version == "q-v2-proprio"
+    assert loaded.scorer_version == "q-v3-proprio"
 
 
 def test_legacy_report_loads_without_inventing_intervals():
@@ -204,3 +204,46 @@ def test_stuck_candidate_marks_only_flat_channels():
     assert [e.channels for e in eq.events if e.kind == "stuck_joint_candidate"] == [[1]]
     still = QualityAnalyzer().analyze_episode_arrays("hold", states=q * 0, timestamps=t)
     assert "stuck_joint_candidate" not in still.flags
+
+
+@pytest.mark.parametrize("fps", [15, 30, 50])
+def test_isolated_spike_and_temporary_freeze(fps):
+    t, q = trajectory(fps)
+    states = q.copy()
+    actions = q.copy()
+    states[fps:2 * fps, 1] = states[fps, 1]
+    actions[fps, 0] -= 10
+    eq = QualityAnalyzer(fps=fps, state_dims=(1, 0)).analyze_episode_arrays(
+        "faults", actions, states, t
+    )
+    assert {"stuck_joint_candidate", "action_spike_candidate"} <= set(eq.flags)
+    found = {
+        e.kind: (e.start_frame, e.end_frame, e.channels)
+        for e in eq.events if e.kind.endswith("_candidate")
+    }
+    assert found["action_spike_candidate"] == (fps, fps + 1, [0])
+    assert found["stuck_joint_candidate"] == (fps, 2 * fps, [1])
+
+
+def test_hold_with_smooth_restart_and_gripper_pulse():
+    t, q = trajectory()
+    q[30:60, 1] = q[30, 1]
+    q[60:, 1] -= q[60, 1] - q[30, 1] - 0.1 / 30
+    a = np.zeros_like(q)
+    a[40:, 0] = 10
+    a[50, 1] = 1
+    eq = QualityAnalyzer(gripper_dim=-1).analyze_episode_arrays("intentional", a, q, t)
+    assert "action_spike_candidate" not in eq.flags
+    assert "stuck_joint_candidate" not in eq.flags
+
+
+def test_recovery_across_gap_is_not_evidence():
+    t, q = trajectory()
+    q[30:60, 1] = q[30, 1]
+    t[60:] += 1
+    a = q.copy()
+    a[59, 0] = 100
+    eq = QualityAnalyzer().analyze_episode_arrays("gap", a, q, t)
+    assert "timestamp_gaps" in eq.flags
+    assert "action_spike_candidate" not in eq.flags
+    assert "stuck_joint_candidate" not in eq.flags

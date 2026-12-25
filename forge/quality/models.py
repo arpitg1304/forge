@@ -56,7 +56,7 @@ class EpisodeQuality:
 
     episode_id: str
     num_frames: int = 0
-    scorer_version: str = "q-v2-proprio"
+    scorer_version: str = "q-v3-proprio"
     metric_status: dict[str, str] = field(default_factory=dict)
     provenance: dict = field(default_factory=dict)
     events: list[QualityEvent] = field(default_factory=list)

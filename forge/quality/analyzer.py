@@ -132,8 +132,9 @@ class QualityAnalyzer:
             actions, states, t, self.config, effective_fps
         )
         eq.metric_status.update(statuses)
-        if any(e.kind == "stuck_joint_candidate" for e in eq.events):
-            eq.flags.append("stuck_joint_candidate")
+        for kind in ("stuck_joint_candidate", "action_spike_candidate"):
+            if any(e.kind == kind for e in eq.events):
+                eq.flags.append(kind)
         regular = True
         if timestamps is not None:
             eq.timestamps = timestamp_regularity(t, effective_fps)

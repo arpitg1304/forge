@@ -47,6 +47,59 @@ def interval_events(mask, timestamps, kind, min_duration, channels=()):
     return out
 
 
+def _spike_events(actions, timestamps, valid, config):
+    """An isolated command excursion with a near-immediate return."""
+    if len(actions) < 5 or not valid.any():
+        return []
+    grippers = config.gripper_dims
+    if grippers is None:
+        grippers = () if config.gripper_dim is None else (config.gripper_dim,)
+    delta = np.diff(actions, axis=0)
+    before, after = delta[:-1], delta[1:]
+    # Use a per-channel baseline so mixed command units need no mapping.
+    scale = np.median(np.abs(delta[valid]), axis=0)
+    lo, hi = np.percentile(actions, (5, 95), axis=0)
+    limit = np.maximum(8 * scale, hi - lo)
+    amplitude = np.minimum(np.abs(before), np.abs(after))
+    spike = (
+        (valid[:-1] & valid[1:])[:, None]
+        & (amplitude > np.maximum(limit, config.dead_action_eps))
+        & (np.abs(before + after) <= 0.1 * amplitude)
+    )
+    spike[:, indices(grippers, actions.shape[1], "gripper_dims")] = False
+    return [
+        QualityEvent(
+            "action_spike_candidate", int(i + 1), int(i + 2),
+            float(timestamps[i + 1]), float(timestamps[i + 1]),
+            np.flatnonzero(spike[i]).tolist(),
+        )
+        for i in np.flatnonzero(spike.any(axis=1))
+    ]
+
+
+def _temporary_freezes(delta, dims, timestamps, valid, speed, config):
+    """Interior flat runs with peer motion and a discontinuous recovery."""
+    moving = speed > config.motion_speed_threshold
+    for j, dim in enumerate(dims):
+        steps = np.abs(delta[:, j])
+        if not (steps == 0).any():
+            continue
+        changing = steps[valid & (steps > 0)]
+        if len(changing) < 4:
+            continue
+        recovery = 3 * np.median(changing)
+        for a, b in runs((steps == 0) & valid):
+            if a == 0 or b == len(valid) or not valid[a - 1] or not valid[b]:
+                continue
+            if timestamps[b] - timestamps[a] + 1e-9 < config.event_min_duration_s:
+                continue
+            if steps[b] > recovery and moving[a:b].any():
+                yield QualityEvent(
+                    "stuck_joint_candidate", int(a), int(b + 1),
+                    float(timestamps[a]), float(timestamps[b]), [dim],
+                )
+
+
 def diagnose(actions, states, timestamps, config: QualityConfig, fps: float):
     """Return metrics, timestamped events, and applicability descriptions."""
     dt = np.diff(timestamps)
@@ -59,6 +112,7 @@ def diagnose(actions, states, timestamps, config: QualityConfig, fps: float):
     events = interval_events(~valid, timestamps, "timestamp_gap", 0.0)
     status = {"tracking": "not_applicable: requires position semantics and explicit tracking_pairs"}
     if actions is not None:
+        events.extend(_spike_events(actions, timestamps, valid, config))
         held = np.all(np.abs(np.diff(actions, axis=0)) <= config.dead_action_eps, axis=1) & valid
         holds = interval_events(held, timestamps, "held_command", config.event_min_duration_s)
         events.extend(holds)
@@ -90,6 +144,7 @@ def diagnose(actions, states, timestamps, config: QualityConfig, fps: float):
             ))
         delta = np.diff(position, axis=0)
         speed = np.max(np.abs(delta), axis=1) / dt
+        events.extend(_temporary_freezes(delta, dims, timestamps, valid, speed, config))
         pauses = interval_events(
             (speed <= config.motion_speed_threshold) & valid,
             timestamps,

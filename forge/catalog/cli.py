@@ -328,6 +328,11 @@ def embed_cmd(
     batch_size: int = typer.Option(
         64, "--batch-size", help="Flush embeddings every N episodes"
     ),
+    image_batch_size: int = typer.Option(
+        None, "--image-batch-size", min=1,
+        help="Batch this many images across episodes and cameras per vision call",
+    ),
+    prefetch: bool = typer.Option(False, "--prefetch", help="Decode one batch ahead"),
 ) -> None:
     """Compute embeddings for a catalog's episodes (vision per camera + instruction).
 
@@ -354,6 +359,8 @@ def embed_cmd(
             sample_hz=sample_hz,
             pooling=pooling,
             batch_size=batch_size,
+            image_batch_size=image_batch_size,
+            prefetch=prefetch,
             console=console,
         )
     except ForgeError as e:
@@ -497,6 +504,15 @@ def curate_cmd(
         "keep-higher-quality", "--dedup-policy",
         help="keep-higher-quality | keep-longer | keep-first",
     ),
+    verify_motion: bool = typer.Option(
+        False, "--verify-motion", help="Require aligned local robot states before dedup rejection"
+    ),
+    allow_motion_noise: bool = typer.Option(
+        False, "--allow-motion-noise", help="Tolerate small, uncorrelated state noise during verification"
+    ),
+    dry_run: bool = typer.Option(
+        False, "--dry-run", help="Preview --verify-motion decisions without writing labels"
+    ),
     by: str = typer.Option("cli", "--by", help="Recorded in labeled_by"),
 ) -> None:
     """Label a selection of episodes, optionally dropping near-duplicates.
@@ -538,19 +554,33 @@ def curate_cmd(
 
     try:
         cat = Catalog.open(catalog)
-        if dedup is not None:
+        if allow_motion_noise and not verify_motion:
+            raise ValueError("--allow-motion-noise requires --verify-motion")
+        if dry_run and not verify_motion:
+            raise ValueError("--dry-run currently requires --verify-motion")
+        if dedup is not None and not verify_motion:
             # Ensure edges exist at this threshold (idempotent).
             compute_dedup_edges(cat, threshold=dedup)
         stats = curate(
             cat, where=where, ids=id_list, label=label, reason=reason, reason_code=reason_code,
             labeled_by=labeled_by, dedup_threshold=dedup, dedup_policy=dedup_policy,
+            verify_motion=verify_motion, dry_run=dry_run, allow_motion_noise=allow_motion_noise,
         )
     except (ForgeError, ValueError) as e:
         console.print(f"[red]Error:[/red] {e}")
         raise typer.Exit(1)
     publish(stats)
+    if verify_motion:
+        console.print(
+            f"Motion verification: {stats.motion_candidates} visual candidates, "
+            f"{stats.motion_unavailable} checked pairs without comparable evidence"
+        )
+        for match in stats.motion_matches:
+            console.print(f"Keep {match['keep']} · reject {match['reject']} "
+                          f"(cosine {match['cosine']:.4f}, error {match['error']:.4f})")
+    action = "Preview" if dry_run else "Curated"
     msg = (
-        f"[green]Curated[/green]: {stats.selected} selected → "
+        f"[green]{action}[/green]: {stats.selected} selected → "
         f"[cyan]{stats.approved}[/cyan] {label}"
     )
     if stats.rejected:

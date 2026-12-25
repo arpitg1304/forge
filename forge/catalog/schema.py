@@ -25,7 +25,7 @@ SCHEMA_VERSION = 3
 
 # Version tag stamped on every quality_scores row. Keep this aligned with
 # EpisodeQuality.scorer_version when scoring semantics change.
-SCORER_VERSION = "q-v2-proprio"
+SCORER_VERSION = "q-v3-proprio"
 
 # Names of the per-episode quality metrics, mirrored EXACTLY from the flat dict
 # produced by forge.quality.models.EpisodeQuality.to_dict(). Kept as a list so

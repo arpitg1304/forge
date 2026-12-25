@@ -1,0 +1,142 @@
+{
+  "archive": {
+    "url": "https://github.com/arpitg1304/forge/releases/download/v0.2.0/forge-curation-m5-pro-2026-12-24.zip",
+    "sha256": "a17fc4ffef411e54b1dbbd648dc02a9027ca00791bd6cdc894444cb3497e4790"
+  },
+  "machine": "Apple M5 Pro, 64 GiB, macOS 26.3.2 arm64",
+  "date_local": "2026-12-24",
+  "timezone": "America/New_York",
+  "reproduce": "../../../bench/README.md",
+  "series": [
+    {
+      "revision": "e0468e8a5801f30c1f2d2e32c0f8917ce1763e6d",
+      "description": "CPU baseline including DROID ingestion and pilot flags",
+      "files": [
+        "10000-1152.json",
+        "10000-128.json",
+        "100000-128.json",
+        "250000-128.json",
+        "50415-1152.json",
+        "50415-128.json",
+        "droid100.json",
+        "droid1000.json",
+        "droid5000.json",
+        "droid95658.json",
+        "pilot-flags.json",
+        "pilot-flags.sql",
+        "quality.json"
+      ]
+    },
+    {
+      "revision": "76dfb7c1b4b38abc7f2c6ab435c7cceb1bed49ea",
+      "description": "Sparse exact search, synthetic unit vectors",
+      "files": [
+        "sparse/1000000-128.json",
+        "sparse/250000-128.json",
+        "sparse/500000-128.json",
+        "sparse/50415-128.json"
+      ]
+    },
+    {
+      "revision": "e60e86e80a78672b0c2ce7a03fa1f322e7076eab",
+      "description": "q-v3-proprio and controlled copy retrieval on Apple MPS",
+      "files": [
+        "aloha_static_coffee-quality.json",
+        "aloha_static_coffee-siglip.json",
+        "droid_100-quality.json",
+        "droid_100-siglip.json",
+        "quality-v3.json"
+      ]
+    },
+    {
+      "revision": "c4bab3fa58a8a0240131ff34eecf796da09ae4a1",
+      "description": "Motion verification on original and disjoint holdout episodes with SigLIP on MPS",
+      "files": [
+        "aloha_static_coffee-holdout-motion.json",
+        "aloha_static_coffee-holdout-siglip.json",
+        "aloha_static_coffee-motion.json",
+        "droid_100-holdout-motion.json",
+        "droid_100-holdout-siglip.json",
+        "droid_100-motion.json"
+      ]
+    },
+    {
+      "revision": "ce88bdbc5e98368018e8834c6adb44e1cea07684",
+      "description": "Warm MPS embedding runs and sensor-noise controls",
+      "files": [
+        "aloha_static_coffee-embedding.json",
+        "aloha_static_coffee-fp16.json",
+        "aloha_static_coffee-noise.json",
+        "droid_100-embedding.json",
+        "droid_100-fp16.json",
+        "droid_100-noise.json"
+      ]
+    },
+    {
+      "revision": "abf4e25c222c6474e7affe801e0db67753737533",
+      "description": "Isolated 100-episode precision sweep and noisy crop validation",
+      "files": [
+        "aloha_static_coffee-crops.json",
+        "droid_100-crops.json",
+        "droid_100-sustained-fp16.json",
+        "droid_100-sustained-fp32.json",
+        "droid_100-thresholds.json"
+      ]
+    },
+    {
+      "revision": "a6ddb0c5e524eb2cbfcfaa07d4848824c99204c7",
+      "description": "Same-precision comparison and independent decode checks",
+      "files": [
+        "droid_100-pixels-1.json",
+        "droid_100-pixels-2.json",
+        "droid_100-repeat-thresholds.json",
+        "droid_100-sustained-fp16-repeat.json"
+      ]
+    }
+  ],
+  "sha256": {
+    "10000-1152.json": "08bb80efbac8696696a5b05a154f047ac02d3c9c59057f52c3cf0c83775b4e6d",
+    "10000-128.json": "1ddec3da89d32ff2e5fe16bd4de4286854f5d487fe8a5bc7bcf3af7d30e2dd9c",
+    "100000-128.json": "fe68ba14de1e61e888202b8e9dca768ed340a6fb2ffd7397b786b4daa7d9ebef",
+    "250000-128.json": "960dcbadfa8358fb893269c755321730aa181283f9031e8982d438e96ed5f8c9",
+    "50415-1152.json": "1b1c90d682fc0f744bd9d231b7567bc1f6cf08c1d846b6b5521296104ef12840",
+    "50415-128.json": "4ddc010046cb4628be4266f561c26a2bfaab839b931225ab616aa6869a0022e9",
+    "aloha_static_coffee-quality.json": "f24283b2f5e2ae9e79cfdf91b25fd990b3380c4c536cf1c52ed86e2d19cb9048",
+    "aloha_static_coffee-siglip.json": "908b276b617dfca72aae37b56cf1cf1b4fa1c605655f45dcc48ebd6e93608b81",
+    "droid100.json": "b2026af74f32883f668d1d4aee58ecd76d40332fea2636b548c2631b91602db7",
+    "droid1000.json": "ec3554b4771abdebbcc93aba2c13b0788eac98211591af5fedec54b39c64a335",
+    "droid5000.json": "601e18b3ca84c12707a55f6537ff065e796f69d77784bee49c16fa5a7c8c3b18",
+    "droid95658.json": "22bff39276eb891a4ee3c5344d14c1090426255d730868c7abe29cc36f1feff6",
+    "droid_100-quality.json": "1bfde059a649847196117e89542f8450188a0e967f725c885d194b1c55761d13",
+    "droid_100-siglip.json": "acc612175062c44f902c0af8a1028a505a82f411dea722a3559cf83713a4bb01",
+    "pilot-flags.json": "ea3d7aa04cdba2b5968db142be333a8461e1a2b6857ab2763956a574a3e559ad",
+    "pilot-flags.sql": "ce0c872f02c07b6a620155233d44bb4a99fbf39431a24ad25ea34c1d84007921",
+    "quality-v3.json": "7b0cf495f0d3f012890a436d36fdd9fb59d7511aa08bec705dc1771cd35c2277",
+    "quality.json": "32bfba503a952914994b10653129140ef6b2ca7f11ea9c42eca57e225abc3f7f",
+    "sparse/1000000-128.json": "c7e89d2e79a96f666962dfcedb76248f7fa725e48769db6954b754e69e9896d0",
+    "sparse/250000-128.json": "cf6518c4620e44fbcf7abbd6095f56fc2989e0aa5f760bc7544dfb07d47c8737",
+    "sparse/500000-128.json": "4648ee14458ff618d44c45437ac458995e766fab3de16a26473170e4251e9494",
+    "sparse/50415-128.json": "33f25a599ec0e9c90e8d3686b7b281f6ef1ded12fe1ee2e16fff07c10d440afc",
+    "aloha_static_coffee-holdout-motion.json": "a7548b651eaa2cbcc9e1c776e423d73c8b69f81dadb3151574919a753b02ba38",
+    "aloha_static_coffee-holdout-siglip.json": "8aa3f20501fe2aebb93ebd76f20bdeca1f65b27753b265bc7040af6884c80cc6",
+    "aloha_static_coffee-motion.json": "b536f8c6ae3debf6bd967bc36e97d57d9e407d9a85cf16314afa88cdc9b49ac2",
+    "droid_100-holdout-motion.json": "0cea1288a9ba2a7916c328dde2c8794c510860ebffe6ce4272ec55c57c921282",
+    "droid_100-holdout-siglip.json": "4ef05a9da5dd1bc4d05d12ed7656b0abe22953f344cfc2659e5e50fde5c04a29",
+    "droid_100-motion.json": "38cb24b1adb3bed21c1cb5e9e3691e14cd702b14e511ff505e1e1b8ac84ed729",
+    "aloha_static_coffee-embedding.json": "e1c8393f5e26228a8193fe33b6e3ef77fd27c114c580ea7608bd4672f644ad66",
+    "aloha_static_coffee-fp16.json": "dc6a69028cb12235d754aaa4b53030063cd0a7bb3af68039ed1315daf032d17c",
+    "aloha_static_coffee-noise.json": "86b8748fe7faa3f247049b2588f8ec80cf7d8b805ff7ee1caaceede3e43f7236",
+    "droid_100-embedding.json": "bda810bda0f4fbb083405bc977960a6bb0768427da6436a541c906b4f28f97cf",
+    "droid_100-fp16.json": "0d894f218fb7d454201f88632e4c24b933412649f54421a856b3f45da3d7c159",
+    "droid_100-noise.json": "ad08d46bf490acef002225f797019bc5dfb2a7b546ad8490263dd8de58f8b2e0",
+    "aloha_static_coffee-crops.json": "7169895f1434020814d07be32cdeb49113ee260d934c3172c422831b3e9c8f3c",
+    "droid_100-crops.json": "29678d623d200b14cb583a12d3431984df4f2bb739b4e11f466201dd431aaa45",
+    "droid_100-sustained-fp16.json": "83abcb2d6be7176ab37db1064359e2511dee6ea1128d49e33327665c90e88c7d",
+    "droid_100-sustained-fp32.json": "543e928de6ad89b10050ca76cdfad3a40f653b26664b266bcffce8eeea81ff73",
+    "droid_100-thresholds.json": "81b4758f3e8e8d5786a2203a9a8a6e7c79ea70aec0049cd25c1266869f97e8af",
+    "droid_100-pixels-1.json": "bc26d6e676e1ee178d4faf9c1eb69beb9e6c845d441dab44d2f4b5175cb660f0",
+    "droid_100-pixels-2.json": "bc26d6e676e1ee178d4faf9c1eb69beb9e6c845d441dab44d2f4b5175cb660f0",
+    "droid_100-repeat-thresholds.json": "6bd8091454d4735b02855866d1a09a861a233490a4c1bad758753cff972e7a4a",
+    "droid_100-sustained-fp16-repeat.json": "2efc683b0c807a300de01584ab69e0881cd4b0c52a3cbe5784ca18898bfc8252"
+  }
+}

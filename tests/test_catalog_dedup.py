@@ -328,3 +328,17 @@ def test_answer_key_crosses_batches_and_measures_errors():
     result = evaluate(key, [("2052", "0"), ("0", "1")])
     assert result["precision"] == 0.5 and result["recall"] == 0.125
     assert evaluate(key, [])["precision"] is None
+
+
+def test_cosine_for_pooled_vectors(tmp_path):
+    catalog = Catalog.init(str(tmp_path / "pooled"))
+    catalog.add_embeddings([
+        _emb("a", [0.5, 0.0]),
+        _emb("b", [0.5, 0.0]),
+        _emb("c", [2.0, 8.0]),
+        _emb("d", [0.0, 0.0]),
+    ])
+    compute_dedup_edges(catalog, threshold=0.97, block_size=2)
+    assert catalog.sql("SELECT episode_a, episode_b FROM dedup_edges").to_pylist() == [
+        {"episode_a": "a", "episode_b": "b"}
+    ]

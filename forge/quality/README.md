@@ -25,7 +25,7 @@ print(result.overall_score)  # A heuristic score, or None when unavailable.
 print(result.events)
 ```
 
-## Proprioception diagnostics and visual review (q-v2-proprio)
+## Proprioception diagnostics and visual review (q-v3-proprio)
 
 ```bash
 forge quality ./my_dataset --sample 20 --visualize --export quality.json
@@ -115,8 +115,19 @@ See [validation and benchmarks](../../docs/reports/README.md) and the
   or `duplicate_timestamps` alongside `invalid_timestamps`. Invalid inputs
   leave the episode unscored.
 - `stuck_joint_candidate` reports selected state channels that never change
-  while another selected channel moves. Events identify the channels and
-  exclude gaps. An intentionally idle joint or a non-joint field can qualify.
+  while another selected channel moves. It also marks interior flat runs lasting
+  at least `event_min_duration_s` (default 0.5 s) with motion on another selected
+  channel and a recovery step over three times the channel's median nonzero step.
+  Temporary detection requires at least four valid nonzero steps. Smooth
+  recoveries and freezes at episode boundaries can be missed. An intentionally
+  idle joint or a non-joint field can qualify.
+- `action_spike_candidate` locates single-sample excursions that return within
+  10% of the smaller step. Both steps must exceed the channel's 5th–95th
+  percentile range, eight median absolute steps and the dead-action tolerance.
+  Explicit gripper channels are excluded. Unlike spectral chatter this check
+  also works at 15 FPS. Intentional pulses can qualify.
+- Neither new check bridges timestamp gaps or changes the numeric score.
+  Both produce review evidence. Existing q-v2 reports keep their version.
 - With video analysis enabled, `black_frames` counts valid sampled frames with
   at least 99.9% of analyzed pixels at or below the configured black floor
   (default luma 4/255). Camera events identify affected samples. Missing or

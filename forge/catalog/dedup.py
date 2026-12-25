@@ -12,7 +12,7 @@ by the block size, while runtime remains quadratic and matches take O(pairs).
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from time import perf_counter
 from typing import TYPE_CHECKING
@@ -46,6 +46,11 @@ class CurateStats:
     approved: int = 0
     rejected: int = 0
     dedup_policy: str | None = None
+    dry_run: bool = False
+    allow_motion_noise: bool = False
+    motion_candidates: int = 0
+    motion_unavailable: int = 0
+    motion_matches: list[dict] = field(default_factory=list)
 
 
 def _collect_pairs(ids, vectors, threshold, block_size, pair_sim):
@@ -59,12 +64,58 @@ def _collect_pairs(ids, vectors, threshold, block_size, pair_sim):
             mask = sim >= threshold
             if i == j:
                 mask = np.triu(mask, k=1)
+            # Empty tiles dominate sparse catalogs. Avoid enumerating the
+            # coordinates of every tile when a fast reduction suffices.
+            if not mask.any():
+                continue
             for x, y in zip(*np.nonzero(mask)):
                 a, b = ids[i + x], ids[j + y]
                 if a == b:
                     continue
                 key = (a, b) if a < b else (b, a)
-                pair_sim[key] = max(pair_sim.get(key, -1.0), float(sim[x, y]))
+                pair_sim[key] = max(pair_sim.get(key, -1.0), min(1.0, float(sim[x, y])))
+
+
+def _find_pairs(catalog, stats, block_size, selected=None):
+    model_id, threshold = stats.model_id, stats.threshold
+    rows = catalog.sql(
+        "SELECT episode_id, camera, vector FROM embeddings "
+        f"WHERE model_id = '{model_id.replace(chr(39), chr(39) * 2)}' "
+        "AND level = 'episode' ORDER BY camera, episode_id"
+    )
+    if selected is not None:
+        import pyarrow as pa
+        import pyarrow.compute as pc
+
+        rows = rows.filter(pc.is_in(rows["episode_id"], value_set=pa.array(selected)))
+    ids = rows["episode_id"].to_pylist()
+    stats.episodes = len(set(ids))
+    cameras = rows["camera"].to_pylist()
+    pair_sim: dict[tuple[str, str], float] = {}
+    start = perf_counter()
+    lo = 0
+    while lo < len(ids):
+        hi = lo + 1
+        while hi < len(ids) and cameras[hi] == cameras[lo]:
+            hi += 1
+        # Keep vectors in Arrow/NumPy instead of materializing Python floats.
+        vectors = rows["vector"].slice(lo, hi - lo).combine_chunks()
+        lengths = vectors.value_lengths().to_numpy()
+        if not np.all(lengths == lengths[0]):
+            raise ValueError(f"Inconsistent embedding dimensions for camera {cameras[lo]!r}")
+        matrix = vectors.flatten().to_numpy().reshape(hi - lo, -1)
+        # The mean of normalized frame embeddings is not generally a unit
+        # vector. Normalize here so previously stored pooled vectors work too.
+        norms = np.sqrt(np.einsum("ij,ij->i", matrix, matrix, dtype=np.float64))
+        usable = np.isfinite(norms) & (norms > 0)
+        unit = np.zeros_like(matrix)
+        np.divide(matrix, norms[:, None], out=unit, where=usable[:, None])
+        _collect_pairs(ids[lo:hi], unit, threshold, block_size, pair_sim)
+        lo = hi
+    stats.compare_seconds = perf_counter() - start
+    stats.pairs_found = len(pair_sim)
+
+    return pair_sim
 
 
 def compute_dedup_edges(
@@ -86,31 +137,7 @@ def compute_dedup_edges(
 
     if block_size < 1:
         raise ValueError("block_size must be positive")
-    rows = catalog.sql(
-        "SELECT episode_id, camera, vector FROM embeddings "
-        f"WHERE model_id = '{model_id.replace(chr(39), chr(39) * 2)}' "
-        "AND level = 'episode' ORDER BY camera, episode_id"
-    )
-    ids = rows["episode_id"].to_pylist()
-    stats.episodes = len(set(ids))
-    cameras = rows["camera"].to_pylist()
-    pair_sim: dict[tuple[str, str], float] = {}
-    start = perf_counter()
-    lo = 0
-    while lo < len(ids):
-        hi = lo + 1
-        while hi < len(ids) and cameras[hi] == cameras[lo]:
-            hi += 1
-        # Keep vectors in Arrow/NumPy instead of materializing Python floats.
-        vectors = rows["vector"].slice(lo, hi - lo).combine_chunks()
-        lengths = vectors.value_lengths().to_numpy()
-        if not np.all(lengths == lengths[0]):
-            raise ValueError(f"Inconsistent embedding dimensions for camera {cameras[lo]!r}")
-        matrix = vectors.flatten().to_numpy().reshape(hi - lo, -1)
-        _collect_pairs(ids[lo:hi], np.nan_to_num(matrix), threshold, block_size, pair_sim)
-        lo = hi
-    stats.compare_seconds = perf_counter() - start
-    stats.pairs_found = len(pair_sim)
+    pair_sim = _find_pairs(catalog, stats, block_size)
 
     # Skip pairs already recorded for this model.
     existing = {
@@ -151,6 +178,9 @@ def curate(
     labeled_by: str = "policy:curate",
     dedup_threshold: float | None = None,
     dedup_policy: str = DEFAULT_POLICY,
+    verify_motion: bool = False,
+    allow_motion_noise: bool = False,
+    dry_run: bool = False,
 ) -> CurateStats:
     """Label a selection, dropping near-dup losers under a policy.
 
@@ -166,7 +196,13 @@ def curate(
     if dedup_policy not in _POLICIES:
         raise ValueError(f"unknown dedup policy {dedup_policy!r}; choose {_POLICIES}")
 
-    stats = CurateStats(label=label)
+    if allow_motion_noise and not verify_motion:
+        raise ValueError("--allow-motion-noise requires --verify-motion")
+    if verify_motion and (dedup_threshold is None or not 0 < dedup_threshold <= 1):
+        raise ValueError("--verify-motion requires --dedup in (0, 1]")
+    if dry_run and not verify_motion:
+        raise ValueError("--dry-run currently requires --verify-motion")
+    stats = CurateStats(label=label, dry_run=dry_run, allow_motion_noise=allow_motion_noise)
 
     base = (
         "SELECT e.episode_id FROM episodes e "
@@ -193,7 +229,18 @@ def curate(
         return stats
 
     losers: set[str] = set()
-    if dedup_threshold is not None:
+    if verify_motion:
+        from forge.catalog.motion import verify
+
+        stats.dedup_policy = dedup_policy
+        search = DedupStats(catalog._resolve_model_id(None), dedup_threshold)
+        candidates = _find_pairs(catalog, search, DEFAULT_BLOCK_SIZE, selected)
+        stats.motion_candidates = len(candidates)
+        stats.motion_matches, stats.motion_unavailable = verify(
+            catalog, candidates, dedup_policy, allow_noise=allow_motion_noise
+        )
+        losers = {match["reject"] for match in stats.motion_matches}
+    elif dedup_threshold is not None:
         stats.dedup_policy = dedup_policy
         loser_rows = catalog.sql(
             f"SELECT episode_id FROM v_dup_losers({float(dedup_threshold)}, "
@@ -202,15 +249,30 @@ def curate(
         all_losers = {r["episode_id"] for r in loser_rows}
         losers = all_losers & set(selected)
 
+    if dry_run:
+        stats.rejected = len(losers)
+        stats.approved = len(selected) - stats.rejected
+        return stats
+
+    mode = "noise-tolerant" if allow_motion_noise else "strict"
+    motion_reasons = {
+        m["reject"]: (
+            f"{mode} motion match to {m['keep']} ({dedup_policy}, cosine={m['cosine']:.6f}, "
+            f"error={m['error']:.6f})"
+        ) for m in stats.motion_matches
+    }
     now = datetime.now(timezone.utc)
     rows: list[dict] = []
     for ep in selected:
         if ep in losers:
+            detail = motion_reasons.get(ep, f"near-duplicate ({dedup_policy})")
+            if reason:
+                detail = f"{reason} · {detail}" if verify_motion else reason
             rows.append({
                 "episode_id": ep,
                 "label": "rejected",
-                "reason_code": "near_duplicate",
-                "reason": reason or f"near-duplicate ({dedup_policy})",
+                "reason_code": "motion_verified_duplicate" if verify_motion else "near_duplicate",
+                "reason": detail,
                 "labeled_by": f"policy:{dedup_policy}",
                 "labeled_at": now,
             })

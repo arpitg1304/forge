@@ -86,3 +86,40 @@ Frame-level embeddings / segment search (`level='frame'`), Lance/ANN indexes
 (only needed past ~100K episodes — brute-force DuckDB cosine is sub-second at lab
 scale), and dedup/curation (Phase 3). The schema and registry already
 accommodate them.
+
+## Batching and decode overlap
+
+```bash
+forge embed -c ./forge-catalog --image-batch-size 12 --prefetch --batch-size 64
+```
+
+By default Forge sends one camera from one episode to the vision model at
+a time. `--image-batch-size` limits the number of images per model call and
+allows frames from several cameras and episodes in one call. Pooling still
+uses each episode and camera separately, in order. `--prefetch` lets one
+background worker read and decode the next batch while the caller runs the
+model. Start small on memory-constrained devices. Readers may have their own
+frame caches, and the active episode can contain additional observations.
+
+`--batch-size` controls when completed episodes are committed to the catalog.
+A failed mixed inference batch is retried by episode. A failed vision episode
+does not commit partial vectors. Rerun to retry uncommitted episodes. Text
+encoding remains best effort. Batch and prefetch options do not change the
+model ID. Use fresh catalogs for timing comparisons.
+
+JSON output reports `vision_calls`, `decoded_images`, `decode_seconds` and
+`vision_seconds`. Timers can overlap with prefetch enabled. Measure total wall
+time separately. See the [Mac runs](../../docs/reports/curation_cpu.md#embedding-throughput).
+
+### Experimental half-precision vision
+
+```bash
+forge embed -c ./forge-catalog --model siglip-so400m-fp16 --device mps \
+  --image-batch-size 12 --prefetch
+```
+
+This casts the SigLIP vision tower to FP16. Text inference and stored vectors
+remain FP32. The separate model ID keeps resume and search from silently
+mixing precisions. Use a fresh catalog for comparisons. In [two Apple Metal runs](../../docs/reports/curation_cpu.md#repeatability-limitation)
+on 100 DROID episodes, FP16 disagreed on 39 of 4,950 pairs at a 0.90 cutoff.
+The cause is unresolved. Keep FP32 as the reference for automatic rejection.
