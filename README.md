@@ -30,6 +30,7 @@ Every command works on local paths, `hf://` datasets, registry ids and `s3://` /
 <a href="#score-and-clean">Quality</a> ·
 <a href="#understand">Segment &amp; tokenize</a> ·
 <a href="#the-data-engine">Data engine</a> ·
+<a href="docs/reports/curation_cpu.md">Benchmarks</a> ·
 <a href="#supported-formats">Formats</a> ·
 <a href="#known-limitations">Limitations</a> ·
 <a href="#roadmap">Roadmap</a>
@@ -205,6 +206,8 @@ forge studio -c ./forge-catalog --max-thumbnails 0 -o review.html
 
 Open `review.html` to review 20 Push-T demonstrations without downloading videos. LeRobot v3 ingest streams metadata, robot state, actions and timestamps from the Hugging Face Hub. Embedding and thumbnails require media.
 
+Forge [processed 95,658 DROID episodes](docs/reports/curation_cpu.md#droid-streaming-ingest) without downloading video, reading 3.34 GB of HTTP response data.
+
 Use `--limit N` for the first N episodes per source. Add `--seed` for a reproducible sample. Repeating the command skips episodes already in the catalog. Concurrent local ingests also check for overlapping episodes before committing.
 
 ```bash
@@ -237,9 +240,7 @@ forge search "picks up the red cup" -c ./forge-catalog --top 10
 forge search --like <episode_id> -c ./forge-catalog        # visually similar episodes
 ```
 
-For higher throughput, try `--image-batch-size 12 --prefetch`. On [100 DROID episodes](docs/reports/curation_cpu.md#sustained-droid-precision-check), experimental `--model siglip-so400m-fp16` reached 11.42 images/s on an M5 Pro versus 6.59 with FP32. At a 0.90 cutoff, two FP16 runs disagreed on 39 of 4,950 pairs. FP32 remains the default.
-
-Vectors are versioned per model (`siglip-so400m@<ckpt-hash>`). Details: [forge/embed/README.md](forge/embed/README.md).
+Vectors are versioned per model (`siglip-so400m@<ckpt-hash>`). To [batch images across episodes](forge/embed/README.md#batching-and-decode-overlap), add `--image-batch-size 12 --prefetch` to `forge embed`.
 
 ### 3. Dedup and curate
 
@@ -258,9 +259,9 @@ forge curate -c ./forge-catalog --from sel.json --label held --reason-code revie
 
 Policies: `keep-higher-quality`, `keep-longer`, `keep-first`.
 
-Catalog dedup compares embeddings in blocks, removing the 20,000-episode cap. A smaller `--block-size` reduces temporary memory use. Comparison time still grows quadratically.
+Different takes can look alike. For local recordings, add [`--verify-motion --dry-run`](forge/catalog/README.md#verify-motion-before-rejecting-visually-similar-episodes) to the command with `--dedup` to preview which visual matches also agree in robot motion.
 
-On an M5 Pro, Forge [compared one million synthetic 128-dimensional vectors](docs/reports/curation_cpu.md#sparse-exact-comparison) in 277.46 seconds and recovered all 500 planted pairs without extra matches. [Tests on real camera footage](docs/reports/curation_cpu.md#controlled-copy-retrieval) showed that different takes of the same task can look very similar. Review matches in Studio before using `--dedup` to reject episodes. For local recordings, add [`--verify-motion --dry-run`](forge/catalog/README.md#verify-motion-before-rejecting-visually-similar-episodes) to preview which pairs also match in robot state over time.
+Catalog dedup compares embeddings in blocks. A smaller `--block-size` reduces temporary memory use. Comparison time still grows quadratically. See the [one-million-vector synthetic benchmark](docs/reports/curation_cpu.md#sparse-exact-comparison).
 
 ### 4. Studio
 

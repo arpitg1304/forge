@@ -120,5 +120,6 @@ forge embed -c ./forge-catalog --model siglip-so400m-fp16 --device mps \
 
 This casts the SigLIP vision tower to FP16. Text inference and stored vectors
 remain FP32. The separate model ID keeps resume and search from silently
-mixing precisions. Use a fresh catalog for comparisons. Check pairs near your
-threshold before relying on the faster path. Only Apple Metal was benchmarked.
+mixing precisions. Use a fresh catalog for comparisons. In [two Apple Metal runs](../../docs/reports/curation_cpu.md#repeatability-limitation)
+on 100 DROID episodes, FP16 disagreed on 39 of 4,950 pairs at a 0.90 cutoff.
+The cause is unresolved. Keep FP32 as the reference for automatic rejection.
