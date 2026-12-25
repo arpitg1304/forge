@@ -130,3 +130,23 @@ for ds in droid_100 aloha_static_coffee; do
     > "$out-holdout-motion.json"
 done
 ```
+
+## Sensor noise and warm-model timing
+
+Use the pinned local paths above. The noise benchmark needs no model. The
+timing harness loads SigLIP once, warms it with one image, and opens a fresh
+catalog and fresh LeRobot decoder cache for each trial. It checks stored
+vector keys and component error and compares dedup pair identities at 0.97.
+The FP16 experiment casts only the vision tower in a temporary process. The
+normal embedding command still uses the original model precision.
+
+```bash
+for ds in droid_100 aloha_static_coffee; do
+  path="$droid"
+  if [ "$ds" = aloha_static_coffee ]; then path="$coffee"; fi
+  out="/tmp/forge-rerun/$ds"
+  python -m bench.noise "$path" > "$out-noise.json"
+  python -m bench.embed_compare "$path" --device mps > "$out-embedding.json"
+  python -m bench.embed_compare "$path" --device mps --probe-fp16 > "$out-fp16.json"
+done
+```

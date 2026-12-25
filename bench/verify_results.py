@@ -33,6 +33,41 @@ def check(path, data):
                 assert 0 <= item["clean_flags"] <= data["config"]["trials"]
                 if item["exact_spans"] is not None:
                     assert 0 <= item["exact_spans"] <= item["detected"]
+    elif "runs" in data:
+        runs = data["runs"]
+        probe = path.name.endswith("-fp16.json")
+        if probe:
+            assert [r["vision_dtype"] for r in runs] == ["fp32", "fp16", "fp16"]
+            assert all(r["image_batch_size"] == 12 for r in runs)
+            assert all(0 <= r["max_cosine_change"] <= 2 and r["changed_pairs"] >= 0 for r in runs)
+        else:
+            assert [r["image_batch_size"] for r in runs] == [None, 12, 12, None]
+        for r in runs:
+            assert r["prefetch"] == bool(r["image_batch_size"])
+            if not probe:
+                assert r["pairs_at_097"] == runs[0]["pairs_at_097"]
+            for key in ("vision_rows", "text_rows", "images"):
+                assert r[key] == runs[0][key]
+            assert r["vision_calls"] > 0 and r["images"] > 0
+            assert r["elapsed_seconds"] > 0 and 0 <= r["max_abs_error"] < np.inf
+            if not probe:
+                assert r["max_abs_error"] <= 1e-4
+            assert np.isclose(r["images_per_second"], r["images"] / r["elapsed_seconds"])
+    elif "trials" in data:
+        from collections import Counter
+
+        for split in ("original", "holdout"):
+            trials = [t for t in data["trials"] if t["split"] == split]
+            counts = Counter(t["case"] for t in trials)
+            assert counts.pop("different_take") == 132
+            assert len(counts) == 8 and set(counts.values()) == {12}
+            assert len({(t["episode"], t["target"], t["case"]) for t in trials}) == len(trials)
+            for t in trials:
+                error = t["error"]
+                assert t["strict"] == (error is not None and error <= 0.05)
+                assert not t["strict"] or t["tolerant"]
+                assert not t["tolerant"] or 0 <= error <= 0.075
+                assert (t["episode"] != t["target"]) == (t["case"] == "different_take")
     elif "vision_archive" in data:
         assert data["vision_archive"] == path.name.replace("-motion.json", "-siglip.json")
         vision = json.loads((path.parent / data["vision_archive"]).read_text())

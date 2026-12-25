@@ -129,3 +129,12 @@ class SiglipModel(EmbeddingModel):
 @register_model("siglip-so400m")
 def _make_siglip(**kwargs) -> SiglipModel:
     return SiglipModel(**kwargs)
+
+
+@register_model("siglip-so400m-fp16")
+def _make_siglip_fp16(**kwargs) -> SiglipModel:
+    """Use half precision for vision only, with a distinct catalog identity."""
+    model = SiglipModel(**kwargs)
+    model._model.vision_model.half()
+    model.name = "siglip-so400m-fp16"
+    return model

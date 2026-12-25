@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 
 MAX_ERROR = 0.05
+NOISE_LIMIT = 0.075
 MIN_OVERLAP = 0.75
 
 
@@ -36,7 +37,7 @@ def trace(frames, fps):
     return Trace(state, fps)
 
 
-def alignment_error(left, right):
+def _aligned_residual(left, right):
     """Screen offsets on a grid, then verify the best alignment at every frame."""
     if left is None or right is None or not np.isclose(left.fps, right.fps):
         return None
@@ -76,7 +77,38 @@ def alignment_error(left, right):
     reference = long[offset : offset + len(short)]
     denom = np.maximum(short.std(axis=0), reference.std(axis=0))
     residual = (reference - short) / np.maximum(denom, 1e-6)
+    return residual
+
+
+def alignment_error(left, right):
+    residual = _aligned_residual(left, right)
+    if residual is None:
+        return None
     return float(np.sqrt(np.mean(residual**2, axis=0)).max())
+
+
+def motion_match(left, right, *, allow_noise=False):
+    """Return the raw error and decision, keeping the strict default intact."""
+    residual = _aligned_residual(left, right)
+    if residual is None:
+        return None, False
+    rms = np.sqrt(np.mean(residual**2, axis=0))
+    error = float(rms.max())
+    if error <= MAX_ERROR:
+        return error, True
+    if not allow_noise or error > NOISE_LIMIT or len(residual) < 64:
+        return error, False
+    # Only relax the threshold for diffuse, approximately uncorrelated errors.
+    # Large persistent offsets, isolated glitches and drift are contrary evidence.
+    selected = rms > MAX_ERROR
+    z = residual[:, selected] / rms[selected]
+    tolerance = 4 / np.sqrt(len(z))
+    accepted = (
+        np.abs(z).max() <= 5
+        and np.abs(z.mean(axis=0)).max() <= tolerance
+        and np.abs((z[1:] * z[:-1]).mean(axis=0)).max() <= tolerance
+    )
+    return error, bool(accepted)
 
 
 def read_traces(rows):
@@ -110,7 +142,7 @@ def read_traces(rows):
     return traces
 
 
-def verify(catalog, candidates, policy):
+def verify(catalog, candidates, policy, *, allow_noise=False):
     """Keep the preferred episode and verify each loser against a retained winner."""
     ids = {eid for pair in candidates for eid in pair}
     if not ids:
@@ -146,10 +178,12 @@ def verify(catalog, candidates, policy):
             if a["robot"] != b["robot"]:
                 unavailable += 1
                 continue
-            error = alignment_error(traces[winner], traces[other])
+            error, accepted = motion_match(
+                traces[winner], traces[other], allow_noise=allow_noise
+            )
             if error is None:
                 unavailable += 1
-            elif error <= MAX_ERROR:
+            elif accepted:
                 rejected.add(other)
                 matches.append(
                     dict(

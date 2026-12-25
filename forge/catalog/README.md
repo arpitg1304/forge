@@ -223,3 +223,16 @@ and both measurements under `motion_verified_duplicate`.
   copies and trims. Resampling, drift and sensor noise can prevent matches.
 
 See the [controlled evaluation](../../docs/reports/curation_cpu.md#motion-verification).
+
+### Noisy state recordings
+
+For synchronized copies with small independent sensor errors, preview with
+`--verify-motion --allow-motion-noise --dry-run`. Strict matches are unchanged.
+This option lets an alignment with at least 64 frames exceed 5% normalized
+RMS error up to 7.5% if each channel above 5% has diffuse residuals. After
+scaling those residuals to unit RMS, the largest magnitude must be at most
+5, and the absolute mean and absolute mean product of adjacent samples must
+each be at most 4 divided by the square root of the frame count. These are
+heuristics. Review candidates before writing labels. The option does not
+compensate for clock drift or resampling. A temporal trim can substantially
+change a channel's standard deviation and prevent a match.

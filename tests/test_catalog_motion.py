@@ -58,7 +58,8 @@ def test_motion_cli_selection_and_no_writes(tmp_path, monkeypatch):
     from forge.catalog.embed import _emb_row
 
     q = trajectory()
-    source = [q, q[10:90], q[::-1], q[5:95]]
+    noisy = q + np.random.default_rng(11).normal(size=q.shape) * q.std(axis=0) * 0.06
+    source = [q, q[10:90], q[::-1], noisy]
 
     def episodes(path):
         for i, states in enumerate(source):
@@ -120,6 +121,11 @@ def test_motion_cli_selection_and_no_writes(tmp_path, monkeypatch):
     preview = json.loads(result.stdout)["data"]
     assert preview["motion_candidates"] == 3
     assert preview["motion_matches"] == [{"keep": "0", "reject": "1", "cosine": 1, "error": 0}]
+    noisy_args = ["0,3" if arg == "0,1,2" else arg for arg in args]
+    strict = runner.invoke(app, [*noisy_args, "--dry-run"])
+    assert json.loads(strict.stdout)["data"]["rejected"] == 0
+    relaxed = runner.invoke(app, [*noisy_args, "--dry-run", "--allow-motion-noise"])
+    assert json.loads(relaxed.stdout)["data"]["rejected"] == 1
     assert cat.sql("SELECT * FROM curation_labels").num_rows == 0
     assert cat.sql("SELECT * FROM dedup_edges").num_rows == 0
     result = runner.invoke(app, args)
@@ -198,3 +204,30 @@ def test_real_lerobot_reader_and_prior_visual_edges(tmp_path):
         r["episode_id"] for r in rows if r["num_frames"] == 80
     )
     assert cat.sql("SELECT * FROM dedup_edges").num_rows == 3
+
+
+def test_noise_is_opt_in_and_requires_diffuse_errors():
+    from forge.catalog.motion import motion_match
+
+    q = trajectory()
+    scale = q.std(axis=0)
+    base = Trace(q, 10)
+    noisy = Trace(q + np.random.default_rng(11).normal(size=q.shape) * scale * 0.06, 10)
+    raw, accepted = motion_match(base, noisy)
+    assert 0.05 < raw < 0.075 and not accepted
+    assert motion_match(base, noisy, allow_noise=True) == (raw, True)
+    spike = q.copy()
+    spike[50] += 0.6 * scale
+    for changed in (spike, q + 0.06 * scale, q + 0.085 * scale * q, q[::-1]):
+        assert not motion_match(base, Trace(changed, 10), allow_noise=True)[1]
+    assert motion_match(None, noisy, allow_noise=True) == (None, False)
+
+
+def test_noise_flag_requires_motion_before_writes(tmp_path):
+    cat = Catalog.init(str(tmp_path / "cat"))
+    result = CliRunner().invoke(app, [
+        "curate", "-c", cat.root_uri, "--allow-motion-noise", "--json"
+    ])
+    assert result.exit_code != 0
+    assert "--verify-motion" in result.stdout
+    assert cat.sql("SELECT * FROM curation_labels").num_rows == 0

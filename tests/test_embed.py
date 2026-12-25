@@ -315,7 +315,8 @@ class TestCloudAndCLI:
         assert runner.invoke(app, ["catalog", "init", cat_root]).exit_code == 0
         assert runner.invoke(app, ["ingest", str(ds), "-c", cat_root]).exit_code == 0
 
-        r = runner.invoke(app, ["embed", "-c", cat_root, "--model", "fake"])
+        r = runner.invoke(app, ["embed", "-c", cat_root, "--model", "fake",
+                                "--image-batch-size", "4", "--prefetch"])
         assert r.exit_code == 0, r.output
         assert "embedded" in r.output
 
@@ -369,3 +370,102 @@ def test_cpu_benchmark_paths(tmp_path):
     assert embedded["stats"]["embedded"] == 2
     assert embedded["stats"]["decoded_images"] >= 2
     assert embedded["stats"]["vision_seconds"] > 0
+
+
+@pytest.mark.parametrize("pooling", ["mean", "first-mid-last"])
+@pytest.mark.parametrize("prefetch", [True, False])
+def test_embedding_batch_boundaries(tmp_path, pooling, prefetch):
+    from forge.catalog.embed import embed_catalog
+    from forge.catalog.ingest import ingest
+
+    source = _make_zarr_with_camera(tmp_path / "ds.zarr", episodes=5, frames=10)
+    results = []
+    for size in (None, 7):
+        cat = Catalog.init(str(tmp_path / str(size)))
+        ingest([str(source)], cat, strict=True)
+        stats = embed_catalog(cat, model_name="fake", pooling=pooling, sample_hz=5,
+                              batch_size=2, image_batch_size=size, prefetch=prefetch)
+        assert stats.embedded == 5 and stats.failed == 0
+        assert stats.decoded_images == 25
+        assert stats.vision_calls == (5 if size is None else 4)
+        results.append(cat.sql(
+            "SELECT content_hash, camera, vector, num_frames_sampled "
+            "FROM embeddings JOIN episodes USING (episode_id) ORDER BY content_hash"
+        ).to_pylist())
+        again = embed_catalog(cat, model_name="fake", image_batch_size=size, prefetch=prefetch)
+        assert again.skipped == 5 and again.vision_calls == 0
+    assert results[0] == results[1]
+
+
+def test_mixed_batch_failure_isolated_and_resumable(tmp_path, monkeypatch):
+    from forge.catalog.embed import embed_catalog
+    from forge.catalog.ingest import ingest
+
+    source = _make_zarr_with_camera(tmp_path / "ds.zarr", episodes=3)
+    cat = Catalog.init(str(tmp_path / "catalog"))
+    ingest([str(source)], cat, strict=True)
+    model = FakeModel()
+    encode = model.embed_images
+    bad_image = None
+
+    def fail_one(images):
+        nonlocal bad_image
+        if bad_image is None:
+            bad_image = images[1]
+        if any(im is bad_image for im in images):
+            raise ValueError("bad image")
+        return encode(images)
+
+    monkeypatch.setattr(model, "embed_images", fail_one)
+    monkeypatch.setattr("forge.embed.get_model", lambda *args, **kwargs: model)
+    first = embed_catalog(cat, image_batch_size=8, prefetch=True)
+    assert first.failed == 1 and first.embedded == 2
+    assert cat.sql("SELECT * FROM embeddings").num_rows == 2
+    monkeypatch.setattr(model, "embed_images", encode)
+    second = embed_catalog(cat, image_batch_size=8)
+    assert second.skipped == 2 and second.embedded == 1
+    assert cat.sql("SELECT * FROM embeddings").num_rows == 3
+
+
+def test_batch_split_failure_leaves_no_partial_camera_rows(tmp_path, monkeypatch):
+    from forge.catalog.embed import embed_catalog
+    from forge.catalog.ingest import ingest
+
+    source = _make_zarr_with_camera(tmp_path / "ds.zarr", episodes=2)
+    cat = Catalog.init(str(tmp_path / "catalog"))
+    ingest([str(source)], cat, strict=True)
+    model = FakeModel()
+    encode = model.embed_images
+    calls = []
+
+    def malformed_second(images):
+        calls.append(len(images))
+        return encode(images)[:0] if len(calls) == 2 else encode(images)
+
+    monkeypatch.setattr(model, "embed_images", malformed_second)
+    monkeypatch.setattr("forge.embed.get_model", lambda *args, **kwargs: model)
+    stats = embed_catalog(cat, sample_hz=10, image_batch_size=5, prefetch=True)
+    assert calls == [5, 5, 5, 5]
+    assert stats.failed == stats.embedded == 1
+    assert cat.sql("SELECT num_frames_sampled FROM embeddings").to_pylist() == [
+        {"num_frames_sampled": 10}
+    ]
+
+
+def test_fp16_registry_isolates_vision_precision(monkeypatch):
+    from unittest.mock import Mock
+
+    from forge.embed.siglip import SiglipModel
+
+    def stub_init(self, **kwargs):
+        self._model = Mock()
+        self._ckpt = "same"
+
+    monkeypatch.setattr(SiglipModel, "__init__", stub_init)
+    regular = get_model()
+    half = get_model("siglip-so400m-fp16")
+    assert regular.model_id == "siglip-so400m@same"
+    assert half.model_id == "siglip-so400m-fp16@same"
+    regular._model.vision_model.half.assert_not_called()
+    half._model.vision_model.half.assert_called_once_with()
+    half._model.text_model.half.assert_not_called()

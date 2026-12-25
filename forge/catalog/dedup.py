@@ -47,6 +47,7 @@ class CurateStats:
     rejected: int = 0
     dedup_policy: str | None = None
     dry_run: bool = False
+    allow_motion_noise: bool = False
     motion_candidates: int = 0
     motion_unavailable: int = 0
     motion_matches: list[dict] = field(default_factory=list)
@@ -178,6 +179,7 @@ def curate(
     dedup_threshold: float | None = None,
     dedup_policy: str = DEFAULT_POLICY,
     verify_motion: bool = False,
+    allow_motion_noise: bool = False,
     dry_run: bool = False,
 ) -> CurateStats:
     """Label a selection, dropping near-dup losers under a policy.
@@ -194,11 +196,13 @@ def curate(
     if dedup_policy not in _POLICIES:
         raise ValueError(f"unknown dedup policy {dedup_policy!r}; choose {_POLICIES}")
 
+    if allow_motion_noise and not verify_motion:
+        raise ValueError("--allow-motion-noise requires --verify-motion")
     if verify_motion and (dedup_threshold is None or not 0 < dedup_threshold <= 1):
         raise ValueError("--verify-motion requires --dedup in (0, 1]")
     if dry_run and not verify_motion:
         raise ValueError("--dry-run currently requires --verify-motion")
-    stats = CurateStats(label=label, dry_run=dry_run)
+    stats = CurateStats(label=label, dry_run=dry_run, allow_motion_noise=allow_motion_noise)
 
     base = (
         "SELECT e.episode_id FROM episodes e "
@@ -232,7 +236,9 @@ def curate(
         search = DedupStats(catalog._resolve_model_id(None), dedup_threshold)
         candidates = _find_pairs(catalog, search, DEFAULT_BLOCK_SIZE, selected)
         stats.motion_candidates = len(candidates)
-        stats.motion_matches, stats.motion_unavailable = verify(catalog, candidates, dedup_policy)
+        stats.motion_matches, stats.motion_unavailable = verify(
+            catalog, candidates, dedup_policy, allow_noise=allow_motion_noise
+        )
         losers = {match["reject"] for match in stats.motion_matches}
     elif dedup_threshold is not None:
         stats.dedup_policy = dedup_policy
@@ -248,9 +254,10 @@ def curate(
         stats.approved = len(selected) - stats.rejected
         return stats
 
+    mode = "noise-tolerant" if allow_motion_noise else "strict"
     motion_reasons = {
         m["reject"]: (
-            f"motion match to {m['keep']} ({dedup_policy}, cosine={m['cosine']:.6f}, "
+            f"{mode} motion match to {m['keep']} ({dedup_policy}, cosine={m['cosine']:.6f}, "
             f"error={m['error']:.6f})"
         ) for m in stats.motion_matches
     }

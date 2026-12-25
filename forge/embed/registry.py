@@ -24,6 +24,7 @@ _FACTORIES: dict[str, Callable[..., EmbeddingModel]] = {}
 # Built-in models and the module that registers them (imported on demand).
 _BUILTIN_MODULES = {
     "siglip-so400m": "forge.embed.siglip",
+    "siglip-so400m-fp16": "forge.embed.siglip",
 }
 
 

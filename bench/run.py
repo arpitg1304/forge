@@ -102,7 +102,12 @@ def run(args):
             from forge.catalog.embed import embed_catalog
 
             stats = embed_catalog(
-                cat, model_name=args.model, device=args.device, sample_hz=args.sample_hz
+                cat,
+                model_name=args.model,
+                device=args.device,
+                sample_hz=args.sample_hz,
+                image_batch_size=getattr(args, "image_batch_size", None),
+                prefetch=getattr(args, "prefetch", False),
             )
             count = stats.embedded
             if stats.failed or not stats.vision_rows or count != cat.stats()["episodes"]:
@@ -156,6 +161,8 @@ def main():
     embed.add_argument("--limit", type=positive)
     embed.add_argument("--seed", type=int)
     embed.add_argument("--model")
+    embed.add_argument("--image-batch-size", type=positive)
+    embed.add_argument("--prefetch", action="store_true")
     embed.add_argument("--device", default="auto")
     embed.add_argument("--sample-hz", type=float, default=1.0)
     dedup = commands.add_parser("dedup")

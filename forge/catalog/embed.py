@@ -28,7 +28,6 @@ if TYPE_CHECKING:
     from rich.console import Console
 
     from forge.catalog.catalog import Catalog
-    from forge.embed.base import EmbeddingModel
 
 
 @dataclass
@@ -42,51 +41,128 @@ class EmbedStats:
     decoded_images: int = 0
     decode_seconds: float = 0.0
     vision_seconds: float = 0.0
+    vision_calls: int = 0
     vision_rows: int = 0
     text_rows: int = 0
     sources: list[str] = field(default_factory=list)
 
 
-def _episode_vision_rows(
-    model: EmbeddingModel,
-    frames: list,
-    *,
-    cameras: list[str] | None,
-    sample_hz: float,
-    pooling: str,
-    fps: float | None,
-    stats: EmbedStats | None = None,
-) -> list[tuple[str, np.ndarray, int]]:
-    """Return (camera, pooled_vector, num_sampled) per camera for one episode."""
-    from forge.embed.sampling import pool, sample_frame_indices
+@dataclass
+class _Sample:
+    eid: str
+    camera: str | None = None
+    image: np.ndarray | None = None
+    instruction: str | None = None
+    last: bool = False
+    failed: bool = False
 
-    idx = sample_frame_indices(len(frames), fps, target_hz=sample_hz)
-    if not idx:
+
+def _samples(reader, path, todo, wanted, fps, sample_hz, cameras, stats):
+    """Produce ordered samples and an end marker even for text-only episodes."""
+    from forge.embed.sampling import sample_frame_indices
+
+    for episode in reader.read_episodes(path):
+        eid = None
+        try:
+            frames = episode.load_frames()
+            key = _episode_content_hash(episode, frames)
+            if key not in wanted:
+                continue
+            wanted.remove(key)
+            eid = todo[key]
+            idx = sample_frame_indices(len(frames), episode.fps or fps, target_hz=sample_hz)
+            views = frames[idx[0]].images if idx else {}
+            for camera in views:
+                if cameras is not None and camera not in cameras:
+                    continue
+                for i in idx:
+                    lazy = frames[i].images.get(camera)
+                    if lazy is None:
+                        continue
+                    start = perf_counter()
+                    image = lazy.load()
+                    lazy.clear_cache()
+                    stats.decode_seconds += perf_counter() - start
+                    stats.decoded_images += 1
+                    yield _Sample(eid, camera, image)
+            yield _Sample(eid, instruction=episode.language_instruction, last=True)
+        except Exception:
+            if eid is not None:
+                yield _Sample(eid, last=True, failed=True)
+            else:
+                stats.failed += 1
+        finally:
+            episode.clear_cache()
+        if not wanted:
+            break
+
+
+def _batches(samples, limit):
+    """With no limit retain the original one-camera-per-call behavior."""
+    batch = []
+    count = 0
+    for item in samples:
+        if batch and not limit and (item.last or item.camera != batch[-1].camera):
+            yield batch
+            batch, count = [], 0
+        batch.append(item)
+        count += item.image is not None
+        if (limit and (count == limit or len(batch) >= 2 * limit)) or (not limit and item.last):
+            yield batch
+            batch, count = [], 0
+    if batch:
+        yield batch
+
+
+def _lookahead(batches, enabled):
+    if not enabled:
+        yield from batches
+        return
+    from concurrent.futures import ThreadPoolExecutor
+
+    # The same worker owns all reader iteration and image decoding. Only the
+    # caller uses the model and catalog. At most one batch waits ahead.
+    with ThreadPoolExecutor(max_workers=1) as worker:
+        future = worker.submit(next, batches, None)
+        while (batch := future.result()) is not None:
+            future = worker.submit(next, batches, None)
+            yield batch
+
+
+def _encode(model, items, stats):
+    images = [s.image for s in items if s.image is not None]
+    if not images:
         return []
+    started = perf_counter()
+    stats.vision_calls += 1
+    try:
+        vectors = np.asarray(model.embed_images(images))
+        if vectors.shape != (len(images), model.dim) or not np.isfinite(vectors).all():
+            raise ValueError("Invalid embedding batch")
+        return vectors
+    finally:
+        stats.vision_seconds += perf_counter() - started
 
-    # Which cameras appear in the sampled frames.
-    present: list[str] = []
-    for name in frames[idx[0]].images:
-        if cameras is None or name in cameras:
-            present.append(name)
 
-    out: list[tuple[str, np.ndarray, int]] = []
-    for cam in present:
-        started = perf_counter()
-        images = [
-            frames[i].images[cam].load() for i in idx if cam in frames[i].images
-        ]
-        if stats is not None:
-            stats.decode_seconds += perf_counter() - started
-            stats.decoded_images += len(images)
-        if not images:
-            continue
-        started = perf_counter()
-        vectors = model.embed_images(images)  # (K, D), L2-normalized
-        if stats is not None:
-            stats.vision_seconds += perf_counter() - started
-        out.append((cam, pool(vectors, pooling), len(images)))
-    return out
+def _encoded_samples(model, batch, stats):
+    from itertools import groupby
+
+    try:
+        vectors = iter(_encode(model, batch, stats))
+    except Exception:
+        # Retry mixed batches by episode. Never commit partial camera rows.
+        mixed = len({item.eid for item in batch}) > 1
+        for _, group in groupby(batch, key=lambda item: item.eid):
+            items = list(group)
+            if mixed:
+                yield from _encoded_samples(model, items, stats)
+            else:
+                for item in items:
+                    item.failed = True
+                    yield item, None
+        return
+    for item in batch:
+        yield item, next(vectors) if item.image is not None else None
 
 
 def embed_catalog(
@@ -98,20 +174,23 @@ def embed_catalog(
     sample_hz: float = 1.0,
     pooling: str = "mean",
     batch_size: int = 64,
+    image_batch_size: int | None = None,
+    prefetch: bool = False,
     console: Console | None = None,
 ) -> EmbedStats:
     """Compute and store embeddings for every not-yet-embedded catalog episode."""
     from forge.embed import get_model
+    from forge.embed.sampling import pool
     from forge.formats.registry import FormatRegistry
 
+    if image_batch_size is not None and image_batch_size < 1:
+        raise ValueError("image_batch_size must be positive")
     model = get_model(model_name, device=device)
     model_id = model.model_id
     stats = EmbedStats(model_id=model_id)
 
     already = catalog.embedded_episode_ids(model_id)
-    episodes = catalog.sql(
-        "SELECT episode_id, content_hash, source_uri FROM episodes"
-    ).to_pylist()
+    episodes = catalog.sql("SELECT episode_id, content_hash, source_uri FROM episodes").to_pylist()
 
     # content_hash -> catalog episode_id, for the episodes still needing vectors.
     todo: dict[str, str] = {}
@@ -160,77 +239,74 @@ def embed_catalog(
             wanted = set(hashes)
             try:
                 path = _resolve_source(source_uri)
-                fmt = FormatRegistry.detect_format(path)
-                reader = FormatRegistry.get_reader(fmt)
-                dataset_info = None
+                reader = FormatRegistry.get_reader(FormatRegistry.detect_format(path))
                 try:
-                    dataset_info = reader.inspect(path)
+                    fps = reader.inspect(path).inferred_fps
                 except Exception:
-                    dataset_info = None
-
-                for episode in reader.read_episodes(path):
-                    if not wanted:
-                        break
-                    now = datetime.now(timezone.utc)
-                    try:
-                        frames = episode.load_frames()
-                        content_hash = _episode_content_hash(episode, frames)
-                        if content_hash not in wanted:
+                    fps = None
+                samples = _samples(reader, path, todo, wanted, fps, sample_hz, cameras, stats)
+                batches = _lookahead(_batches(samples, image_batch_size), prefetch)
+                vectors = defaultdict(list)
+                failed = False
+                for batch in batches:
+                    for item, vector in _encoded_samples(model, batch, stats):
+                        failed |= item.failed
+                        if vector is not None:
+                            vectors[item.camera].append(vector)
+                        if not item.last:
                             continue
-                        wanted.discard(content_hash)
-                        cat_episode_id = todo[content_hash]
-
-                        fps = episode.fps or (
-                            dataset_info.inferred_fps if dataset_info else None
-                        )
-                        rows: list[dict] = []
-                        for cam, vec, n in _episode_vision_rows(
-                            model,
-                            frames,
-                            cameras=cameras,
-                            sample_hz=sample_hz,
-                            pooling=pooling,
-                            fps=fps,
-                            stats=stats,
-                        ):
-                            rows.append(
-                                _emb_row(
-                                    cat_episode_id, model_id, "episode", cam,
-                                    pooling, model.dim, vec, n, now,
-                                )
+                        if progress is not None:
+                            progress.advance(task)
+                        if failed:
+                            stats.failed += 1
+                            failed = False
+                            vectors.clear()
+                            continue
+                        now = datetime.now(timezone.utc)
+                        rows = [
+                            _emb_row(
+                                item.eid,
+                                model_id,
+                                "episode",
+                                cam,
+                                pooling,
+                                model.dim,
+                                pool(np.stack(seq), pooling),
+                                len(seq),
+                                now,
                             )
-                            stats.vision_rows += 1
-
-                        if episode.language_instruction and model.supports_text:
-                            # A text-embedding failure must not discard the
-                            # (already computed) vision vectors for this episode.
+                            for cam, seq in vectors.items()
+                        ]
+                        vectors.clear()
+                        stats.vision_rows += len(rows)
+                        if item.instruction and model.supports_text:
                             try:
-                                tvec = model.embed_text(
-                                    [episode.language_instruction]
-                                )[0]
+                                text = model.embed_text([item.instruction])[0]
                                 rows.append(
                                     _emb_row(
-                                        cat_episode_id, model_id, "instruction", None,
-                                        "none", model.dim, tvec, None, now,
+                                        item.eid,
+                                        model_id,
+                                        "instruction",
+                                        None,
+                                        "none",
+                                        model.dim,
+                                        text,
+                                        None,
+                                        now,
                                     )
                                 )
                                 stats.text_rows += 1
                             except Exception:
-                                pass
-
+                                pass  # Text failure must not discard good vision vectors.
                         if rows:
                             staged.extend(rows)
                             stats.embedded += 1
                             if len({r["episode_id"] for r in staged}) >= batch_size:
                                 _flush()
-                    except Exception:
-                        stats.failed += 1
-                    finally:
-                        episode.clear_cache()
-                        if progress is not None:
-                            progress.advance(task)
             except Exception:
                 stats.failed += 1
+            else:
+                stats.failed += len(wanted)
         _flush()
     finally:
         if progress is not None:
@@ -239,9 +315,7 @@ def embed_catalog(
     return stats
 
 
-def _emb_row(
-    episode_id, model_id, level, camera, pooling, dim, vector, n_sampled, now
-) -> dict:
+def _emb_row(episode_id, model_id, level, camera, pooling, dim, vector, n_sampled, now) -> dict:
     return {
         "episode_id": episode_id,
         "model_id": model_id,
