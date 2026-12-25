@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
+from bench.motion import summarize
 from bench.perceptual import THRESHOLDS, score
 
 ROOT = Path(__file__).resolve().parents[1] / "docs/reports/curation_cpu"
@@ -32,7 +33,25 @@ def check(path, data):
                 assert 0 <= item["clean_flags"] <= data["config"]["trials"]
                 if item["exact_spans"] is not None:
                     assert 0 <= item["exact_spans"] <= item["detected"]
+    elif "vision_archive" in data:
+        assert data["vision_archive"] == path.name.replace("-motion.json", "-siglip.json")
+        vision = json.loads((path.parent / data["vision_archive"]).read_text())
+        n = len(vision["episodes"])
+        assert set(data["errors"]) == {"copy", "trim", "shift"}
+        assert data["max_error"] == 0.05
+        for matrix in data["errors"].values():
+            assert np.shape(matrix) == (n, n)
+            assert all(x is None or 0 <= x < np.inf for row in matrix for x in row)
+        assert set(data["stress"]) == {"reversed", "noise_1pct", "noise_5pct"}
+        for values in data["stress"].values():
+            assert len(values) == n and all(x is None or 0 <= x < np.inf for x in values)
+        assert data["gates"] == summarize(vision, data["errors"])
     elif "results" in data:
+        if "-holdout-" in path.name:
+            baseline = json.loads(path.with_name(path.name.replace("-holdout-", "-")).read_text())
+            assert not set(data["episodes"]).intersection(baseline["episodes"])
+            for field in ("camera", "snapshot", "revision", "model"):
+                assert data[field] == baseline[field]
         n = len(set(data["episodes"]))
         assert n == len(data["episodes"]) == 12
         assert set(data["results"]) == {"copy", "jpeg35", "trim", "shift", "dimmer"}

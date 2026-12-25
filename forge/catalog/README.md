@@ -187,3 +187,39 @@ remain available with their original scorer version. Recompute quality reports
 and recalibrate thresholds before comparing old and new results. Re-ingesting
 an unchanged episode does not automatically refresh its catalog score. Detailed
 quality events are stored in report exports; see the [quality guide](../quality/README.md).
+
+## Verify motion before rejecting visually similar episodes
+
+For repeated takes with similar camera views, preview a selection from a local
+catalog with one embedding model. Use a selection with the same robot,
+state channels, units and sample rate.
+
+```bash
+forge curate -c ./catalog --from selection.json --dedup 0.97 \
+  --verify-motion --dedup-policy keep-longer --dry-run --json
+```
+
+Inspect `motion_matches` for the proposed winner, rejected ID, visual cosine
+and normalized error. Remove `--dry-run` to append labels. **All survivors
+receive the requested label** (default `approved`), including episodes without
+comparable motion. Use `--label held` to leave survivors for review. A selection
+file can also provide a label. The rejection reason includes the retained ID
+and both measurements under `motion_verified_duplicate`.
+
+- This mode recomputes visual candidates inside the selection. It neither
+  reads nor adds stored visual edges. A rejected episode cannot reject another.
+  The default visual-only workflow and Studio edge list stay unchanged.
+- Forge reopens local sources and checks the ingest hash. Changed or missing
+  source episodes and remote paths stop the operation before labels are written.
+  Candidate states are held in memory. Start with a small selection.
+- It requires at least 16 frames, finite states and timestamps, regular timing
+  within 10% of the nominal interval, equal FPS and state width, matching robot
+  metadata and two varying channels. Matching metadata alone cannot establish
+  channel semantics. Missing evidence cannot confirm a rejection.
+- The shorter take must cover at least 75% of the longer one. Forge searches
+  contiguous offsets using up to 64 samples and checks the best offset using
+  all frames. The largest per-channel RMS difference must be at most 5% of
+  the larger aligned standard deviation (floor 0.000001). This favors close
+  copies and trims. Resampling, drift and sensor noise can prevent matches.
+
+See the [controlled evaluation](../../docs/reports/curation_cpu.md#motion-verification).

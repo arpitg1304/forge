@@ -106,3 +106,27 @@ python -m bench.recorded_quality "$coffee" > /tmp/forge-rerun/aloha_static_coffe
 python -m bench.perceptual "$droid" --camera exterior_image_1_left --device mps > /tmp/forge-rerun/droid_100-siglip.json
 python -m bench.perceptual "$coffee" --camera cam_high --device mps > /tmp/forge-rerun/aloha_static_coffee-siglip.json
 ```
+
+## Motion verification
+
+Use the pinned local paths and offline model from the previous section. The
+holdout uses episodes 12–23 from each snapshot. For the first 12 episodes,
+reuse the archived camera scores. The motion replay only reads state data.
+
+```bash
+for ds in droid_100 aloha_static_coffee; do
+  path="$droid"
+  camera=exterior_image_1_left
+  if [ "$ds" = aloha_static_coffee ]; then
+    path="$coffee"
+    camera=cam_high
+  fi
+  out="/tmp/forge-rerun/$ds"
+  python -m bench.perceptual "$path" --camera "$camera" --device mps --offset 12 \
+    > "$out-holdout-siglip.json"
+  python -m bench.motion "$path" "docs/reports/curation_cpu/$ds-siglip.json" \
+    > "$out-motion.json"
+  python -m bench.motion "$path" "$out-holdout-siglip.json" \
+    > "$out-holdout-motion.json"
+done
+```

@@ -121,14 +121,14 @@ def evaluate(vectors):
     return results
 
 
-def run(source, camera, count, device):
+def run(source, camera, count, device, offset=0):
     import torch
     import transformers
 
     model = get_model("siglip-so400m", device=device, revision=MODEL_REVISION)
     vectors = {}
     ids = []
-    for ep in islice(LeRobotV3Reader().read_episodes(source), count):
+    for ep in islice(LeRobotV3Reader().read_episodes(source), offset, offset + count):
         ids.append(ep.episode_id)
         for kind, images in variants(ep.load_frames(), camera):
             vectors.setdefault(kind, []).append(pool(model.embed_images(images)))
@@ -154,10 +154,13 @@ if __name__ == "__main__":
     parser.add_argument("source", type=Path)
     parser.add_argument("--camera", required=True)
     parser.add_argument("--episodes", type=positive, default=12)
+    parser.add_argument("--offset", type=int, default=0)
     parser.add_argument("--device", default="auto")
     args = parser.parse_args()
     print(
         json.dumps(
-            run(args.source, args.camera, args.episodes, args.device), indent=2, allow_nan=False
+            run(args.source, args.camera, args.episodes, args.device, args.offset),
+            indent=2,
+            allow_nan=False,
         )
     )
