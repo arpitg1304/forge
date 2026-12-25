@@ -1,0 +1,19 @@
+{
+  "episodes": 5000,
+  "scored": 4996,
+  "flagged": 523,
+  "breakdown": [
+    {
+      "flag": "stuck_joint_candidate",
+      "episodes": 507
+    },
+    {
+      "flag": "mostly_static",
+      "episodes": 95
+    },
+    {
+      "flag": "dead_actions",
+      "episodes": 62
+    }
+  ]
+}

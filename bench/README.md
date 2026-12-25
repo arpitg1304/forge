@@ -50,3 +50,27 @@ and recall. Precision is null when no pair is predicted.
 Run again with the same seed and `--threshold 0.99` to test missed positives.
 These synthetic labels exercise matching and threshold behavior. They cannot
 estimate perceptual accuracy on real demonstrations.
+
+## CPU validation
+
+See the [Mac results](../docs/reports/curation_cpu.md) for measurements and limitations.
+Run each command in its own process. On macOS and Linux, `peak_rss_bytes` is the
+process high-water mark through evaluation, including setup and vector generation.
+Ingest also reports the sum of catalog file sizes after the final checkpoint.
+
+```bash
+python -m pip install 'huggingface_hub>=1' httpx
+python -m bench.hub hf://lerobot/droid_1.0.1@71da9dcba338f53889907ac5762a2ebc6c2e55ff --limit 100
+python -m bench.corruptions --trials 10 --seed 42
+```
+
+The Hub benchmark reads the first N episodes and rejects short runs. It blocks
+snapshot fallback and video opens through HfFileSystem. The byte count covers
+synchronous HTTPX raw response bodies, including API metadata and retries.
+It excludes headers, TLS and traffic through other clients. Run it in isolation
+because the instrumentation patches process-wide methods during ingest.
+
+The corruption benchmark changes one signal per synthetic example and checks
+the corresponding flag against a paired control. Counts are per case and FPS.
+An exact span requires matching start and exclusive end frames, plus the
+correct channel for flat joints. Null means no event span is being tested.

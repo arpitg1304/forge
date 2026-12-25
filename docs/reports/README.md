@@ -1,5 +1,7 @@
 # Quality validation and benchmarks
 
+[Mac curation benchmarks](curation_cpu.md) · DROID streaming, synthetic deduplication and controlled quality checks.
+
 ## PR validation — October 17, 2026
 
 - 264 tests passed across quality, video, viewer handoff, filters, catalog, video caching, and LeRobot round-trip/upstream compatibility.

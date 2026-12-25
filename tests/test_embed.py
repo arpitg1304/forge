@@ -358,6 +358,10 @@ def test_cpu_benchmark_paths(tmp_path):
     from bench.run import run
 
     source = str(_make_zarr_with_camera(tmp_path / "frames.zarr"))
+    ingested = run(Namespace(command="ingest", source=source, limit=1, seed=None))
+    assert ingested["stats"]["ingested"] == 1
+    assert ingested["stats"]["catalog_bytes"] > 0
+    assert ingested["peak_rss_bytes"] is None or ingested["peak_rss_bytes"] > 0
     decoded = run(Namespace(command="decode", source=source, limit=1))
     assert decoded["stats"]["images"] == 10
     embedded = run(Namespace(command="embed", source=source, limit=2, seed=42,

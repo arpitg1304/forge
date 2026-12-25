@@ -1,0 +1,31 @@
+{
+  "config": {
+    "command": "ingest",
+    "source": "hf://lerobot/droid_1.0.1@71da9dcba338f53889907ac5762a2ebc6c2e55ff",
+    "limit": 5000,
+    "seed": null
+  },
+  "peak_rss_bytes": 948568064,
+  "platform": "macOS-26.3.2-arm64-arm-64bit",
+  "python": "3.12.13",
+  "numpy": "2.2.6",
+  "timestamp": "2026-12-25T03:09:43.803038+00:00",
+  "elapsed_seconds": 22.547948082908988,
+  "episodes_per_second": 221.7496679349695,
+  "stats": {
+    "batch_id": "d710a04d27d344bbb377d01e9c3e40a6",
+    "ingested": 5000,
+    "skipped": 0,
+    "failed": 0,
+    "frames": 1457525,
+    "sources": [
+      "hf://lerobot/droid_1.0.1@71da9dcba338f53889907ac5762a2ebc6c2e55ff"
+    ],
+    "load_hash_seconds": 1.9468122366815805,
+    "score_seconds": 7.632148296106607,
+    "commit_seconds": 0.08368112705647945,
+    "catalog_bytes": 1177506
+  },
+  "httpx_body_bytes": 236330386,
+  "video_open_attempts": 0
+}

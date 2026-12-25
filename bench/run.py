@@ -17,6 +17,16 @@ from forge.catalog.dedup import compute_dedup_edges
 from forge.catalog.ingest import ingest
 
 
+def peak_rss_bytes():
+    """Process high-water mark, including setup, on supported platforms."""
+    if platform.system() not in ("Darwin", "Linux"):
+        return None
+    import resource
+
+    rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return rss if platform.system() == "Darwin" else rss * 1024
+
+
 def positive(value):
     n = int(value)
     if n < 1:
@@ -112,10 +122,15 @@ def run(args):
             )
             if args.answer_key:
                 Path(args.answer_key).write_text(json.dumps(sorted(expected), indent=2) + "\n")
+        if args.command == "ingest":
+            result["catalog_bytes"] = sum(
+                p.stat().st_size for p in Path(temp, "catalog").rglob("*") if p.is_file()
+            )
         if args.command == "embed":
             result["images_per_second"] = stats.decoded_images / stats.vision_seconds
         return {
             "config": vars(args),
+            "peak_rss_bytes": peak_rss_bytes(),
             "platform": platform.platform(),
             "python": platform.python_version(),
             "numpy": np.__version__,
