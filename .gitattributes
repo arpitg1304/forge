@@ -1,3 +1,0 @@
-# Collapse raw benchmark output in GitHub diffs. Keep the provenance manifest visible.
-docs/reports/curation_cpu/**/*.json linguist-generated=true
-docs/reports/curation_cpu/manifest.json linguist-generated=false

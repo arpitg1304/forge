@@ -80,3 +80,33 @@ def test_precision_sweep_tracks_identity_and_threshold_equality():
         compare(base, dict(new, hashes=["b", "a", "c"]))
     with pytest.raises(ValueError, match="scores"):
         compare(base, dict(new, best_view_scores=[0.9]))
+
+
+def test_archive_verification_checks_zip_and_members(tmp_path, monkeypatch):
+    import hashlib
+    import json
+    from zipfile import ZipFile
+
+    from bench import verify_results
+
+    monkeypatch.setattr(verify_results, "ROOT", tmp_path)
+    archive = tmp_path / "results.zip"
+    payload = b'{"flagged": 3, "episodes": 5000}'
+    with ZipFile(archive, "w") as z:
+        z.writestr("pilot-flags.json", payload)
+    manifest = {
+        "archive": {"sha256": hashlib.sha256(archive.read_bytes()).hexdigest()},
+        "series": [{"files": ["pilot-flags.json"]}],
+        "sha256": {"pilot-flags.json": hashlib.sha256(payload).hexdigest()},
+    }
+    path = tmp_path / "manifest.json"
+    path.write_text(json.dumps(manifest))
+    verify_results.verify(archive)
+    assert not (tmp_path / "pilot-flags.json").exists()
+    manifest["sha256"]["pilot-flags.json"] = "0" * 64
+    path.write_text(json.dumps(manifest))
+    with pytest.raises(AssertionError, match="pilot-flags"):
+        verify_results.verify(archive)
+    archive.write_bytes(b"truncated")
+    with pytest.raises(ValueError, match="checksum mismatch"):
+        verify_results.verify(archive)

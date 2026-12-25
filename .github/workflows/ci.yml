@@ -59,5 +59,9 @@ jobs:
           tests/test_catalog.py tests/test_catalog_dedup.py
           tests/test_catalog_motion.py tests/test_bench_p0.py
           tests/test_cli.py tests/test_embed.py tests/test_streaming.py
-      - name: Verify archived curation measurements offline
-        run: python -m bench.verify_results
+      - name: Verify published curation measurements
+        if: matrix.python-version == '3.12'
+        run: |
+          curl --fail --location --retry 3 --output "$RUNNER_TEMP/curation.zip" \
+            https://github.com/arpitg1304/forge/releases/download/v0.2.0/forge-curation-m5-pro-2026-12-24.zip
+          python -m bench.verify_results "$RUNNER_TEMP/curation.zip"

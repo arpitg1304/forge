@@ -1,8 +1,10 @@
 """Verify the archived curation measurements without network or model access."""
 
+import argparse
 import hashlib
 import json
 from pathlib import Path
+from zipfile import ZipFile
 
 import numpy as np
 
@@ -12,7 +14,7 @@ from bench.perceptual import THRESHOLDS, score
 ROOT = Path(__file__).resolve().parents[1] / "docs/reports/curation_cpu"
 
 
-def check(path, data):
+def check(path, data, files):
     if "config" in data and "stats" in data:
         config, stats = data["config"], data["stats"]
         assert data["peak_rss_bytes"] > 0 and data["elapsed_seconds"] > 0
@@ -41,13 +43,13 @@ def check(path, data):
     elif "pixels_sha256" in data:
         assert len(bytes.fromhex(data["pixels_sha256"])) == 32
         assert data["images"] == 1113 and data["episodes"] == 100
-        assert data == json.loads(path.with_name("droid_100-pixels-1.json").read_text())
+        assert data == files["droid_100-pixels-1.json"]
     elif "thresholds" in data:
         from bench.thresholds import compare
 
         repeat = "repeat" in path.name
         trials = [
-            json.loads(path.with_name(f"droid_100-sustained-{dtype}.json").read_text())
+            files[f"droid_100-sustained-{dtype}.json"]
             for dtype in (("fp16", "fp16-repeat") if repeat else ("fp32", "fp16"))
         ]
         assert data == compare(*trials)
@@ -102,7 +104,7 @@ def check(path, data):
                 assert (t["episode"] != t["target"]) == (t["case"] == "different_take")
     elif "vision_archive" in data:
         assert data["vision_archive"] == path.name.replace("-motion.json", "-siglip.json")
-        vision = json.loads((path.parent / data["vision_archive"]).read_text())
+        vision = files[data["vision_archive"]]
         n = len(vision["episodes"])
         assert set(data["errors"]) == {"copy", "trim", "shift"}
         assert data["max_error"] == 0.05
@@ -115,7 +117,7 @@ def check(path, data):
         assert data["gates"] == summarize(vision, data["errors"])
     elif "results" in data:
         if "-holdout-" in path.name:
-            baseline = json.loads(path.with_name(path.name.replace("-holdout-", "-")).read_text())
+            baseline = files[path.name.replace("-holdout-", "-")]
             assert not set(data["episodes"]).intersection(baseline["episodes"])
             for field in ("camera", "snapshot", "revision", "model"):
                 assert data[field] == baseline[field]
@@ -141,24 +143,33 @@ def check(path, data):
         assert data["flagged"] <= data["episodes"] == 5000
 
 
-def main():
+def verify(archive: Path):
     if not __debug__:
         raise RuntimeError("Verification requires Python assertions")
     manifest = json.loads((ROOT / "manifest.json").read_text())
-    files = {
-        p.relative_to(ROOT).as_posix(): p
-        for p in ROOT.rglob("*")
-        if p.is_file() and p.name != "manifest.json"
-    }
+    expected = manifest["sha256"]
     assigned = [name for series in manifest["series"] for name in series["files"]]
-    assert len(assigned) == len(files) and set(assigned) == files.keys()
-    assert files.keys() == manifest["sha256"].keys(), "Archive file list changed"
-    for name, path in files.items():
-        assert hashlib.sha256(path.read_bytes()).hexdigest() == manifest["sha256"][name], name
-        if path.suffix == ".json":
-            check(path, json.loads(path.read_text()))
-    print(f"Verified {len(files)} archived files")
+    assert sorted(assigned) == sorted(expected), "Missing or duplicate provenance"
+    files = {}
+    with archive.open("rb") as stream:
+        if hashlib.sha256(stream.read()).hexdigest() != manifest["archive"]["sha256"]:
+            raise ValueError("Benchmark ZIP checksum mismatch")
+        stream.seek(0)
+        with ZipFile(stream) as z:
+            assert sorted(z.namelist()) == sorted(expected), "Archive file list changed"
+            for name, checksum in expected.items():
+                raw = z.read(name)
+                assert hashlib.sha256(raw).hexdigest() == checksum, name
+                if name.endswith(".json"):
+                    files[name] = json.loads(raw)
+                else:
+                    assert raw == (ROOT / name).read_bytes(), name
+    for name, data in files.items():
+        check(Path(name), data, files)
+    print(f"Verified {len(expected)} archived files")
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("archive", type=Path, help="Downloaded benchmark ZIP")
+    verify(parser.parse_args().archive)

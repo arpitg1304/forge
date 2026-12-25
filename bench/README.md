@@ -75,10 +75,26 @@ the corresponding flag against a paired control. Counts are per case and FPS.
 An exact span requires matching start and exclusive end frames, plus the
 correct channel for flat joints. Null means no event span is being tested.
 
+## Verify the published results
+
+The [Mac report](../docs/reports/curation_cpu.md) summarizes the measurements.
+The dated ZIP is attached to GitHub release v0.2.0 for storage. The
+[manifest](../docs/reports/curation_cpu/manifest.json) identifies the actual
+source revision for each series. Run from the checkout with the catalog
+dependencies installed.
+
+```bash
+curl -fL --retry 3 -o /tmp/forge-curation.zip \
+  https://github.com/arpitg1304/forge/releases/download/v0.2.0/forge-curation-m5-pro-2026-12-24.zip
+python -m bench.verify_results /tmp/forge-curation.zip
+```
+
+After download, verification runs offline without extracting the ZIP. It
+checks the archive and individual file hashes, then recomputes the benchmark
+summaries. The ZIP contains 42 JSON files and the pilot SQL query.
+
 ## Follow-up measurements
 
-The [results archive](../docs/reports/curation_cpu.md) preserves the original
-runs. To validate the saved files offline, run `python -m bench.verify_results`.
 Write new results to a different directory. Check out the revision listed for
 each series when reproducing historical results.
 
@@ -111,7 +127,7 @@ python -m bench.perceptual "$coffee" --camera cam_high --device mps > /tmp/forge
 
 Use the pinned local paths and offline model from the previous section. The
 holdout uses episodes 12–23 from each snapshot. For the first 12 episodes,
-reuse the archived camera scores. The motion replay only reads state data.
+reuse the camera scores generated above. The motion replay only reads state data.
 
 ```bash
 for ds in droid_100 aloha_static_coffee; do
@@ -124,7 +140,7 @@ for ds in droid_100 aloha_static_coffee; do
   out="/tmp/forge-rerun/$ds"
   python -m bench.perceptual "$path" --camera "$camera" --device mps --offset 12 \
     > "$out-holdout-siglip.json"
-  python -m bench.motion "$path" "docs/reports/curation_cpu/$ds-siglip.json" \
+  python -m bench.motion "$path" "$out-siglip.json" \
     > "$out-motion.json"
   python -m bench.motion "$path" "$out-holdout-siglip.json" \
     > "$out-holdout-motion.json"

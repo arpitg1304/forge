@@ -2,7 +2,7 @@
 
 December 24, 2026 · 64 GiB unified memory · macOS 26.3.2 · Python 3.12.13 · NumPy 2.2.6 · DuckDB 1.5.4 · PyArrow 23.0.1
 
-The [raw measurements](curation_cpu/) include an initial baseline (`e0468e8`),
+The [raw measurements (ZIP, 234 KiB)](https://github.com/arpitg1304/forge/releases/download/v0.2.0/forge-curation-m5-pro-2026-12-24.zip) include an initial baseline (`e0468e8`),
 an optimized sparse comparison run (`76dfb7c`) and follow-up quality and
 video checks. See the [archive manifest](curation_cpu/manifest.json) and
 [reproduction guide](../../bench/README.md).
@@ -26,7 +26,7 @@ file opens. No run attempted to open a video through HfFileSystem.
 | 5,000 | 1,457,525 | 22.55 | 236.33 | 904.6 | 1,177,506 |
 | 95,658 | 27,618,134 | 320.45 | 3,339.78 | 1,254.1 | 22,492,075 |
 
-The [full run](curation_cpu/droid95658.json) accounted for all 95,658 source
+The full run accounted for all 95,658 source
 episodes. Forge registered 95,562 at 298.2 registrations per second, skipped
 96 matching content hashes and reported zero failures. The hash uses frame
 count, dimension metadata, states, actions and timestamps. It excludes images,
@@ -39,7 +39,7 @@ higher on small samples. HTTPX 0.28.1 counted synchronous response body bytes
 with huggingface_hub 1.8.0. This excludes HTTP headers and transport overhead.
 Cache state was uncontrolled. The timer excludes the catalog size scan.
 
-The [first 5,000 registered episodes](curation_cpu/pilot-flags.json) had
+The first 5,000 registered episodes had
 4,996 numeric scores and 523 episodes with at least one flag. Of these, 507
 had a flat state channel, 95 were mostly static and 62 had dead actions.
 Flags overlap. A stationary channel can be intentional, so these counts are
@@ -111,7 +111,7 @@ done
 ## Follow-up quality checks
 
 Revision `e60e86e` adds two review signals in `q-v3-proprio`. Neither changes
-the numeric score. The [paired synthetic rerun](curation_cpu/quality-v3.json)
+the numeric score. The paired synthetic rerun
 localized 30/30 isolated spikes, including all ten at 15 FPS, and 29/30
 temporary freezes. The original spectral check still abstains at 15 FPS.
 None of the targeted flags appeared in its paired synthetic control.
@@ -124,8 +124,8 @@ window. A hit requires the correct channel and exact frame boundaries.
 
 | Source | Eligible episodes | Spikes localized | Freezes localized | Original episodes with a stuck-channel flag |
 |---|---:|---:|---:|---:|
-| [DROID 100](curation_cpu/droid_100-quality.json) | 99 | 99 | 77 | 10 |
-| [ALOHA coffee](curation_cpu/aloha_static_coffee-quality.json) | 50 | 50 | 19 | 13 |
+| DROID 100 | 99 | 99 | 77 | 10 |
+| ALOHA coffee | 50 | 50 | 19 | 13 |
 
 DROID episode 79 had only 13 frames at 15 FPS. It could not fit a one-second
 freeze and was excluded from both trials. No original episode triggered a
@@ -151,9 +151,9 @@ cosines. The linked files include the complete matrices and seven thresholds.
 
 | Source and camera | Threshold | TP | FP | FN | Precision | Recall |
 |---|---:|---:|---:|---:|---:|---:|
-| [DROID exterior 1](curation_cpu/droid_100-siglip.json) | 0.97 | 48 | 0 | 12 | 100% | 80% |
+| DROID exterior 1 | 0.97 | 48 | 0 | 12 | 100% | 80% |
 | DROID exterior 1 | 0.995 | 32 | 0 | 28 | 100% | 53.3% |
-| [ALOHA coffee overhead](curation_cpu/aloha_static_coffee-siglip.json) | 0.97 | 48 | 527 | 12 | 8.3% | 80% |
+| ALOHA coffee overhead | 0.97 | 48 | 527 | 12 | 8.3% | 80% |
 | ALOHA coffee overhead | 0.995 | 13 | 10 | 47 | 56.5% | 21.7% |
 
 At 0.97, both datasets missed all 12 JPEG queries. Different coffee takes
@@ -171,7 +171,7 @@ on stored vectors. It does not rewrite existing dedup edges.
 
 Revision `76dfb7c` skips coordinate enumeration for tiles with no matches.
 The input vectors were already normalized. These timings precede the later
-pooled-vector correction. The [raw runs](curation_cpu/sparse/) use the same
+pooled-vector correction. The runs in the ZIP’s `sparse/` directory use the same
 128 dimensions, seed 42, 2,048-row tiles, 0.97 threshold and 500 planted pairs
 as the baseline. Each recovered all 500 with no extra edges. Time remains
 quadratic, and dense match sets can use substantially more memory.
@@ -189,8 +189,7 @@ tests. Its time includes catalog reads and edge writes, excluding vector
 generation and answer-key evaluation. It is a single CPU observation on a
 sparse synthetic workload. No million-episode video corpus was processed.
 
-Check the [archive](curation_cpu/manifest.json) with
-`python -m bench.verify_results` from the repository root. The verifier
+Follow the [download and verification steps](../../bench/README.md#verify-the-published-results) to check the ZIP offline. The verifier
 checks file hashes, batch counts, planted-pair outcomes and trial summaries,
 and recalculates every precision, recall and F1 value from the saved cosine
 matrices. The archive contains no video, model weights or catalog dumps.
@@ -207,10 +206,10 @@ These are pair counts before applying a curation policy.
 
 | Dataset and split | Visual threshold | Correct matches before → after | False matches before → after |
 |---|---:|---:|---:|
-| [Coffee, original](curation_cpu/aloha_static_coffee-motion.json) | 0.97 | 48 → 48 | 527 → 0 |
-| [DROID, original](curation_cpu/droid_100-motion.json) | 0.97 | 48 → 48 | 0 → 0 |
-| [Coffee, holdout](curation_cpu/aloha_static_coffee-holdout-motion.json) | 0.97 | 48 → 48 | 519 → 0 |
-| [DROID, holdout](curation_cpu/droid_100-holdout-motion.json) | 0.97 | 48 → 48 | 0 → 0 |
+| Coffee, original | 0.97 | 48 → 48 | 527 → 0 |
+| DROID, original | 0.97 | 48 → 48 | 0 → 0 |
+| Coffee, holdout | 0.97 | 48 → 48 | 519 → 0 |
+| DROID, holdout | 0.97 | 48 → 48 | 0 → 0 |
 | Coffee, holdout | 0.90 | 60 → 60 | 660 → 0 |
 | DROID, holdout | 0.90 | 57 → 57 | 14 → 0 |
 
@@ -248,8 +247,8 @@ The optional `--allow-motion-noise` check tests whether errors just above the
 strict limit resemble uncorrelated noise. It requires `--verify-motion`.
 Review a dry run before writing labels. See the [decision rule](../../forge/catalog/README.md#noisy-state-recordings).
 
-We used 24 [DROID](curation_cpu/droid_100-noise.json) and 24
-[ALOHA coffee](curation_cpu/aloha_static_coffee-noise.json) state traces.
+We used 24 DROID and 24
+ALOHA coffee state traces.
 This experiment reuses the earlier splits. Those episodes have already been
 examined, so these are sensitivity tests. Each perturbation uses the recorded
 channel's full-episode standard deviation as the unit. The same random draw
@@ -284,8 +283,8 @@ caches. The OS file cache was uncontrolled.
 
 | Dataset | Images | Vision calls, default → batched | Per-camera FP32 (s) | Batched FP32 with prefetch (s) |
 | --- | ---: | ---: | --- | --- |
-| [DROID](curation_cpu/droid_100-embedding.json) | 66 | 24 → 6 | 10.21, 10.19 | 10.23, 10.20 |
-| [ALOHA coffee](curation_cpu/aloha_static_coffee-embedding.json) | 128 | 32 → 11 | 20.31, 20.22 | 19.82, 19.81 |
+| DROID | 66 | 24 → 6 | 10.21, 10.19 | 10.23, 10.20 |
+| ALOHA coffee | 128 | 32 → 11 | 20.31, 20.22 | 19.82, 19.81 |
 
 The order was per-camera, batched, batched, per-camera. A 12-image limit
 reduced calls with little effect on elapsed time. All vector keys matched,
@@ -296,8 +295,8 @@ vision tower after one FP32 trial. Both FP16 trials followed the conversion.
 
 | Dataset | FP32 (s) | FP16 (s) | Largest absolute cosine change | Pairs at 0.97 in every trial |
 | --- | ---: | --- | ---: | ---: |
-| [DROID](curation_cpu/droid_100-fp16.json) | 10.32 | 7.14, 6.09 | 0.001218 or less | 0 of 28 |
-| [ALOHA coffee](curation_cpu/aloha_static_coffee-fp16.json) | 20.04 | 12.01, 11.54 | 0.000780 or less | 28 of 28 |
+| DROID | 10.32 | 7.14, 6.09 | 0.001218 or less | 0 of 28 |
+| ALOHA coffee | 20.04 | 12.01, 11.54 | 0.000780 or less | 28 of 28 |
 
 FP16 was faster in these short runs. Neither sample had a mix of accepted
 and rejected pairs at 0.97, so unchanged decisions provide limited evidence
@@ -320,8 +319,8 @@ were excluded from that experiment.
 
 | Source | First 24, previous → updated | Next 24, previous → updated |
 | --- | ---: | ---: |
-| [DROID](curation_cpu/droid_100-crops.json) | 7 → 23 | 18 → 23 |
-| [ALOHA coffee](curation_cpu/aloha_static_coffee-crops.json) | 10 → 19 | 4 → 17 |
+| DROID | 7 → 23 | 18 → 23 |
+| ALOHA coffee | 10 → 19 | 4 → 17 |
 | Total | 17 → 42 of 48 | 22 → 40 of 48 |
 
 Of 2,208 directed different-take comparisons, 1,417 were evaluated and
@@ -341,11 +340,11 @@ setup through embedding and does not capture all Metal allocations.
 
 | Vision precision | Elapsed (s) | Images/s | Peak RSS (MiB) |
 | --- | ---: | ---: | ---: |
-| [FP32](curation_cpu/droid_100-sustained-fp32.json) | 168.83 | 6.59 | 889.2 |
-| [FP16](curation_cpu/droid_100-sustained-fp16.json) | 97.43 | 11.42 | 898.1 |
+| FP32 | 168.83 | 6.59 | 889.2 |
+| FP16 | 97.43 | 11.42 | 898.1 |
 
 FP16 processed 1.73 times as many images per second in this comparison.
-FP32 ran first and the OS cache was uncontrolled. The [threshold sweep](curation_cpu/droid_100-thresholds.json)
+FP32 ran first and the OS cache was uncontrolled. The threshold sweep
 compares 4,950 distinct pairs by content hash, taking the highest shared
 camera cosine. Gains and losses are relative to FP32. The last column counts
 changes among pairs whose FP32 score was within 0.001 of the cutoff.
@@ -368,15 +367,14 @@ reference and validate the intended threshold on representative recordings.
 
 ### Repeatability limitation
 
-A [second FP16 process](curation_cpu/droid_100-sustained-fp16-repeat.json)
+A second FP16 process
 took 97.25 seconds (11.45 images/s, 900.4 MiB peak RSS). Despite similar
-throughput, [39 decisions changed](curation_cpu/droid_100-repeat-thresholds.json)
+throughput, 39 decisions changed
 at 0.90, with seven gains and 32 losses. The maximum absolute cosine change
 between FP16 runs was 0.03035. Both runs had zero matches at 0.97.
 
 Two independent decode passes over all 1,113 sampled images produced
-identical ordered digests ([first](curation_cpu/droid_100-pixels-1.json),
-[second](curation_cpu/droid_100-pixels-2.json)). These separate checks do
+identical ordered digests. These separate checks do
 not establish which pixels reached the model during the timed runs. The
 cause remains unresolved. The observed FP32–FP16 differences cannot be
 attributed to precision alone. Avoid automatic rejection using experimental

@@ -1,4 +1,8 @@
 {
+  "archive": {
+    "url": "https://github.com/arpitg1304/forge/releases/download/v0.2.0/forge-curation-m5-pro-2026-12-24.zip",
+    "sha256": "a17fc4ffef411e54b1dbbd648dc02a9027ca00791bd6cdc894444cb3497e4790"
+  },
   "machine": "Apple M5 Pro, 64 GiB, macOS 26.3.2 arm64",
   "date_local": "2026-12-24",
   "timezone": "America/New_York",
