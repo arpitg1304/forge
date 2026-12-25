@@ -29,20 +29,45 @@ forge segment ./my_dataset --no-normalize
 forge segment ./my_dataset --penalty aic --min-segment-length 15
 ```
 
+### Compare with the viewer
+
+```bash
+forge segment ./my_dataset --label --export segments.json
+forge visualize ./my_dataset --backend web --segment
+```
+
+The CLI, Python API and both viewer overlays now default to L2 for consistent boundaries and faster CPU review. Use `--cost-model rbf` or `SegmentAnalyzer(cost_model="rbf")` to select the earlier CLI detector. The cost model can change the number of cuts substantially. Validate it against your own demonstrations.
+
+The viewers enable phase labels automatically. `--label` applies the same heuristics in the CLI. A gripper closing can suggest a grasp but cannot establish that the robot picked anything up. Without a complete gripper state or command stream, labels describe motion only.
+
+### Time and missing data
+
+```bash
+forge segment ./my_dataset --min-duration 0.5 --label --json
+```
+
+Intervals use zero-based frame offsets with an exclusive end. The default minimum is 10 frames. Use either `--min-segment-length` in frames or `--min-duration` in seconds. In Python, `min_duration` takes precedence. A valid episode too short to split stays whole.
+
+Timestamps mark frame starts. The final frame uses the median time step. If timestamps are absent, Forge uses episode FPS. With neither time source, durations are null and a seconds-based request skips the episode. For irregular sampling, Forge filters proposed cuts against actual elapsed time, including the final interval.
+
+Forge skips episodes with gaps in frame indices, partial or non-increasing timestamps, missing samples, inconsistent dimensions or nonfinite signal values. It can use joint positions when the entire state stream is absent. Skips retain the episode ID, frame count and `error` in the report. Only valid episodes contribute to statistics and plots.
+
+The CLI returns 0 for success, 1 for empty or partially processed datasets and 2 for invalid options. On partial success, `--export` still saves the report and `--json` includes it under `data`. Check `summary.skipped` and `per_episode[].error` before using the boundaries.
+
 ### Python API
 
 ```python
-from forge.segment import SegmentAnalyzer, SegmentConfig
+from forge.segment import SegmentAnalyzer
 
 # Analyze a full dataset
-analyzer = SegmentAnalyzer(penalty="bic", cost_model="rbf")
+analyzer = SegmentAnalyzer(label_phases=True)
 report = analyzer.segment_dataset("./my_dataset")
 print(report.summary)                    # {'mean_segments': 3.2, ...}
 report.to_json("segments.json")
 
 # Segment a single episode from numpy arrays
 import numpy as np
-signal = np.random.randn(200, 7)         # (T, D) proprioception
+signal = np.repeat([0.0, 1.0, 0.0], [52, 79, 69])[:, None]
 result = analyzer.segment_episode_arrays(
     episode_id="ep_0",
     signal=signal,
@@ -65,7 +90,7 @@ PELT is an exact changepoint detection algorithm that finds points where the sta
 sum(cost(segment_i)) + n_changepoints * penalty
 ```
 
-- **Cost function** (`--cost-model`): Measures homogeneity within a segment. `rbf` (radial basis function) is the default — robust to scale differences across joint dimensions. Other options: `l2`, `l1`, `normal`, `ar`.
+- **Cost function** (`--cost-model`): Measures homogeneity within a segment. The default is `l2`. Alternatives include `rbf`, `l1`, `normal` and single-channel `ar`.
 - **Penalty** (`--penalty`): Controls the number of changepoints. Higher penalty = fewer segments. `bic` (Bayesian Information Criterion) adapts to signal length and dimensionality. `aic` is less conservative. You can also pass a numeric value directly.
 
 Reference: Killick, Fearnhead & Eckley, "Optimal Detection of Changepoints with a Linear Computational Cost", JASA (2012).
@@ -114,12 +139,14 @@ Where `T` = number of frames, `D` = signal dimensionality.
   "config": {
     "signal": "observation.state",
     "penalty": "bic",
-    "cost_model": "rbf",
+    "cost_model": "l2",
     "min_segment_length": 10,
     "normalize": true
   },
   "computed_at": "2026-03-08T...",
   "summary": {
+    "segmented": 100,
+    "skipped": 0,
     "mean_segments": 3.2,
     "median_segments": 3,
     "min_segments": 1,
@@ -139,7 +166,8 @@ Where `T` = number of frames, `D` = signal dimensionality.
         {"start": 120, "end": 200, "duration_frames": 80, "duration_seconds": 2.67}
       ],
       "num_segments": 3,
-      "fps": 30.0
+      "fps": 30.0,
+      "error": null
     }
   ]
 }

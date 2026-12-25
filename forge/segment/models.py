@@ -31,6 +31,7 @@ class EpisodeSegmentation:
     segments: list[Segment] = field(default_factory=list)
     num_segments: int = 0
     fps: float | None = None
+    error: str | None = None
 
     def to_dict(self) -> dict:
         return {
@@ -51,6 +52,7 @@ class EpisodeSegmentation:
             ],
             "num_segments": self.num_segments,
             "fps": self.fps,
+            "error": self.error,
         }
 
 
@@ -71,21 +73,28 @@ class SegmentationReport:
 
     def compute_summary(self) -> None:
         """Compute aggregate summary statistics from per-episode results."""
-        if not self.per_episode:
+        from statistics import median
+
+        valid = [ep for ep in self.per_episode if ep.error is None]
+        self.summary = {"segmented": len(valid), "skipped": len(self.per_episode) - len(valid)}
+        if not valid:
             return
-        counts = [ep.num_segments for ep in self.per_episode]
-        self.summary = {
-            "mean_segments": round(sum(counts) / len(counts), 2),
-            "median_segments": sorted(counts)[len(counts) // 2],
-            "min_segments": min(counts),
-            "max_segments": max(counts),
-            "total_changepoints": sum(len(ep.changepoints) for ep in self.per_episode),
-        }
+        counts = [ep.num_segments for ep in valid]
+        self.summary.update(
+            {
+                "mean_segments": round(sum(counts) / len(counts), 2),
+                "median_segments": median(counts),
+                "min_segments": min(counts),
+                "max_segments": max(counts),
+                "total_changepoints": sum(len(ep.changepoints) for ep in valid),
+            }
+        )
 
         # Add label distribution if any segments are labeled
         from collections import Counter
+
         label_counts: Counter[str] = Counter()
-        for ep in self.per_episode:
+        for ep in valid:
             for seg in ep.segments:
                 if seg.label:
                     label_counts[seg.label] += 1
@@ -144,6 +153,7 @@ class SegmentationReport:
                 segments=segments,
                 num_segments=ep_data.get("num_segments", 0),
                 fps=ep_data.get("fps"),
+                error=ep_data.get("error"),
             )
             report.per_episode.append(ep)
 

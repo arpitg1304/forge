@@ -133,16 +133,8 @@ def visualize_rerun(
     format_name = FormatRegistry.detect_format(dataset_path)
     reader = FormatRegistry.get_reader(format_name)
 
-    # Optional segmentation
-    seg_results: dict[str, list[dict]] = {}
     if segment:
-        try:
-            from forge.segment.analyzer import SegmentAnalyzer
-            from forge.segment.config import SegmentConfig
-            from forge.segment.labeler import PhaseLabeler
-        except ImportError:
-            print("Segmentation requires ruptures: pip install forge-robotics[segment]")
-            segment = False
+        from forge.visualize.segments import segment_overlay
 
     episodes_logged = 0
     blueprint_sent = False
@@ -197,32 +189,7 @@ def visualize_rerun(
             rr.send_blueprint(blueprint)  # type: ignore[attr-defined]
             blueprint_sent = True
 
-        segments: list[dict] | None = None
-        if segment:
-            frames = list(episode.frames())
-            states = np.array([
-                np.asarray(f.state).flatten()
-                for f in frames
-                if f.state is not None
-            ])
-            if states.ndim == 2 and len(states) > 4:
-                config = SegmentConfig(label_phases=True, cost_model="l2")
-                analyzer = SegmentAnalyzer(config=config)
-                es = analyzer.segment_episode_arrays(
-                    episode_id=episode.episode_id,
-                    signal=states,
-                )
-                if config.label_phases and es.segments:
-                    labeler = PhaseLabeler()
-                    labeler.label_segments(es.segments, states)
-                segments = [
-                    {"start": s.start, "end": s.end, "label": s.label}
-                    for s in es.segments
-                ]
-            # Re-use already-materialized frames via cached loader
-            episode._frames_cache = frames  # noqa: SLF001
-
-        print(f"Logging episode {episode.episode_id} ({ep_i}) to Rerun...")
+        segments = segment_overlay(episode) if segment else None
         n_frames = log_episode(rr, episode, segments=segments, frame_offset=global_frame_offset)
         global_frame_offset += n_frames
         episodes_logged += 1

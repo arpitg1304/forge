@@ -51,7 +51,7 @@ def plot_segmentation(report: SegmentationReport, output_path: str | Path) -> No
             install_hint="pip install forge-robotics[visualize]",
         )
 
-    episodes = report.per_episode
+    episodes = [ep for ep in report.per_episode if not ep.error]
     if not episodes:
         return
 
@@ -120,7 +120,7 @@ def plot_segmentation(report: SegmentationReport, output_path: str | Path) -> No
     # Add legend if we have labeled segments
     if has_labels and seen_labels:
         # Order legend entries consistently
-        ordered = [l for l in PHASE_COLORS if l in seen_labels]
+        ordered = [label for label in PHASE_COLORS if label in seen_labels]
         handles = [
             Patch(facecolor=PHASE_COLORS[label], edgecolor="white", label=label)
             for label in ordered
