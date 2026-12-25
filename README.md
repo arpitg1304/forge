@@ -2,7 +2,7 @@
 
 <p align="center">
 <b>The data layer for robot learning.</b><br>
-Convert any robotics dataset format, score every episode, and curate a corpus you can query, search and train on.
+Open-source tools to convert robotics datasets, check episode quality, and curate training data locally.
 </p>
 
 <p align="center">
@@ -17,20 +17,25 @@ Convert any robotics dataset format, score every episode, and curate a corpus yo
 <img src="docs/assets/readme/hero.svg" alt="Readers for RLDS, LeRobot, GR00T, HDF5, Zarr, MCAP, rosbag and RoboDM feed one Episode/Frame representation, which fans out to LeRobot v3, RLDS, MCAP and RoboDM writers and to the toolkit commands" width="100%">
 </p>
 
-Robot learning runs on data that arrives in a dozen formats, at the wrong frame rate, with idle starts, frozen cameras and gripper chatter that nobody notices until a policy learns them. Forge is the layer between the robot and the trainer:
+<p align="center">
+<b>Ingest → Check → Embed → Deduplicate → Curate</b> → <a href="#robot-data-curation">Mix (planned)</a>
+</p>
 
-- **A format toolkit.** Inspect, convert, score, lint, filter, segment, tokenize and visualize one dataset, across every major robotics format.
-- **A data engine.** Register every episode into an append-only **catalog**, then query it with SQL, search it in natural language, dedup and curate it, and review it in **Studio**.
+Two recordings of a robot picking up the same cup can look nearly identical. Did someone copy an episode, or did the robot make a second attempt worth keeping? Forge lets you compare the robot’s motion alongside the video and record why you kept each take.
 
-Every command works on local paths, `hf://` datasets, registry ids and `s3://` / `gs://` buckets.
+- **[The data engine](#the-data-engine)** brings episodes from multiple datasets into one catalog. Query quality scores with SQL, search video in natural language, and review matches in Studio.
+- **[The format toolkit](#the-format-toolkit)** lets you inspect, convert, score, lint, filter, segment, tokenize and visualize individual datasets.
+
+Work with local paths, `hf://` datasets, registry IDs and `s3://` or `gs://` buckets.
 
 <p align="center">
 <a href="#install">Install</a> ·
+<a href="https://arpitg1304.github.io/forge/studio.html">Try Studio</a> ·
 <a href="#convert">Convert</a> ·
 <a href="#score-and-clean">Quality</a> ·
 <a href="#understand">Segment &amp; tokenize</a> ·
-<a href="#the-data-engine">Data engine</a> ·
-<a href="docs/reports/curation_cpu.md">Benchmarks</a> ·
+<a href="#the-data-engine">Curation</a> ·
+<a href="https://arpitg1304.github.io/forge/benchmarks.html">Benchmarks</a> ·
 <a href="#supported-formats">Formats</a> ·
 <a href="#known-limitations">Limitations</a> ·
 <a href="#roadmap">Roadmap</a>
@@ -65,28 +70,38 @@ git clone https://github.com/BerkeleyAutomation/robodm.git && pip install -e rob
 </details>
 
 > [!NOTE]
-> The PyPI release is the stable **format toolkit**. The **data engine** (catalog, semantic search, dedup, curation and Studio) is newer than the last release. To use it today, install from source:
+> The PyPI release includes the **format toolkit**. For the **data engine** and Studio, install from source. The catalog extra is enough for the example below.
 > ```bash
-> git clone https://github.com/arpitg1304/forge.git && cd forge && pip install -e ".[all]"
+> git clone https://github.com/arpitg1304/forge.git
+> cd forge
+> python -m pip install -e ".[catalog]"
 > ```
 
-## Try it in 60 seconds
+<a name="try-it-in-60-seconds"></a>
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/arpitg1304/forge/blob/main/notebooks/forge_quickstart.ipynb) Pick a public LeRobot dataset, score every episode and drill into the worst demos. No GPU, no auth.
+## Review 100 DROID episodes
+
+**Why did Forge keep 84 demonstrations and reject 16?** [Open Studio in your browser](https://arpitg1304.github.io/forge/studio.html) or [follow the six-step curation walkthrough](https://arpitg1304.github.io/forge/curation.html). No installation or GPU required.
+
+To run locally, copy the [example catalog](forge/catalog/catalog_example_droid_100/) and generate a standalone report without thumbnails.
 
 ```bash
-forge inspect hf://lerobot/pusht                            # what's in it?
-forge quality hf://lerobot/pusht --fps 10                   # score every episode
-forge convert hf://lerobot/pusht ./out --format lerobot-v3  # convert it
+demo=$(mktemp -d)
+cp -R forge/catalog/catalog_example_droid_100 "$demo/catalog"
+forge studio -c "$demo/catalog" --max-thumbnails 0 -o "$demo/review.html"
 ```
 
-Forge is hub-and-spoke: **any reader → `Episode` / `Frame` → any writer**. Add a reader and every writer works with it, with no N×M conversion code. See [docs/architecture.md](docs/architecture.md).
+Open the printed path in your browser. In **Corpus**, select **rejected** under **Label**. All 16 share the reason `near-duplicate (keep-higher-quality)`. The saved policy favored the higher-scoring take. **Dedup review** shows candidates at the current threshold, so its count can differ from those earlier decisions.
+
+[Score a dataset in Colab](https://colab.research.google.com/github/arpitg1304/forge/blob/main/notebooks/forge_quickstart.ipynb) without installing Forge locally, or [build your own catalog](#1-ingest-and-query) from the Hugging Face Hub.
 
 ---
 
 # The format toolkit
 
 One dataset at a time. Every command takes a local path, a registry id (`droid`), an `hf://` URL or an `s3://` / `gs://` URI.
+
+Forge routes **any reader → `Episode` / `Frame` → any writer**. Add a reader and every writer can use it. See the [architecture](docs/architecture.md).
 
 ## Convert
 
@@ -125,6 +140,8 @@ forge quality ./my_dataset --video --video-level motion       # needs [video]
 - **Gripper:** chatter on the channels you name. Physical action limits are set explicitly.
 - **Tracking:** stall candidates from known absolute-position action/state pairs (`--tracking-pairs`).
 - **Video:** camera coverage, decode failures, blur, exposure, black frames, frozen frames and estimated observation gaps.
+
+[Explore four injected faults in the interactive quality lab](https://arpitg1304.github.io/forge/quality.html).
 
 Details: [quality](forge/quality/README.md) · [video quality](forge/quality/video/README.md) · [viewer](forge/visualize/README.md) · [validation and benchmarks](docs/reports/README.md).
 
@@ -185,7 +202,19 @@ Details: [segment](forge/segment/README.md) · [tokenize](forge/tokenize/README.
 <img src="docs/assets/readme/engine.svg" alt="Datasets from local disk, hf:// and cloud buckets flow through ingest, quality, embed, search, dedup and curate; each stage appends to a catalog table (episodes, quality_scores, embeddings, dedup_edges, curation_labels), and Studio reads the catalog" width="100%">
 </p>
 
-The toolkit works on one dataset. The **catalog** makes forge a system of record: append-only Parquet tables that register every episode you ingest and annotate it with quality, embeddings and curation decisions, all queryable with SQL. There is no server (Parquet plus embedded DuckDB), it lives in a local directory or an `s3://` / `gs://` bucket, and pandas, Polars or Spark can read it without forge.
+The **catalog** keeps quality scores, embeddings, duplicate candidates and review decisions alongside each episode’s source. Each decision adds a record, so you can revisit a selection without changing the original data.
+
+Forge runs without a server using DuckDB and append-only Parquet tables. Store the catalog locally or in an `s3://` or `gs://` bucket and read it directly with pandas, Polars or Spark.
+
+### Curation benchmarks
+
+| What we tested on an Apple M5 Pro | What we measured |
+|---|---|
+| [DROID streaming ingest](docs/reports/curation_cpu.md#droid-streaming-ingest) | 95,658 source episodes processed with 3.34 GB of HTTP response data and no video downloads |
+| [Exact deduplication](docs/reports/curation_cpu.md#sparse-exact-comparison) | 1 million synthetic 128-dimensional vectors in 277 seconds. All 500 planted pairs found with no extra matches |
+| [Motion verification](docs/reports/curation_cpu.md#motion-verification) | On 12 held-out ALOHA coffee demonstrations, checking robot state removed all 519 false visual matches and retained all 48 correct matches at a 0.97 cutoff |
+
+The ALOHA test used 60 controlled copies with synchronized robot states. Visual search found 48 of them before motion verification. [See how the tests work and where the results apply](docs/reports/curation_cpu.md).
 
 <a name="quickstart"></a>
 
@@ -205,8 +234,6 @@ forge studio -c ./forge-catalog --max-thumbnails 0 -o review.html
 ```
 
 Open `review.html` to review 20 Push-T demonstrations without downloading videos. LeRobot v3 ingest streams metadata, robot state, actions and timestamps from the Hugging Face Hub. Embedding and thumbnails require media.
-
-Forge [processed 95,658 DROID episodes](docs/reports/curation_cpu.md#droid-streaming-ingest) without downloading video, reading 3.34 GB of HTTP response data.
 
 Use `--limit N` for the first N episodes per source. Add `--seed` for a reproducible sample. Repeating the command skips episodes already in the catalog. Concurrent local ingests also check for overlapping episodes before committing.
 
@@ -261,7 +288,7 @@ Policies: `keep-higher-quality`, `keep-longer`, `keep-first`.
 
 Different takes can look alike. For local recordings, add [`--verify-motion --dry-run`](forge/catalog/README.md#verify-motion-before-rejecting-visually-similar-episodes) to the command with `--dedup` to preview which visual matches also agree in robot motion.
 
-Catalog dedup compares embeddings in blocks. A smaller `--block-size` reduces temporary memory use. Comparison time still grows quadratically. See the [one-million-vector synthetic benchmark](docs/reports/curation_cpu.md#sparse-exact-comparison).
+Catalog dedup compares embeddings in blocks. A smaller `--block-size` reduces temporary memory use. Comparison time still grows quadratically.
 
 ### 4. Studio
 
@@ -348,18 +375,31 @@ Forge is honest about what it does not do yet. These are tracked and being fixed
 
 ## Roadmap
 
-- [x] Format toolkit: convert, inspect, quality, lint, filter, dedup, segment, tokenize, visualize
-- [x] MCAP read + write without a ROS install · cloud storage on every command · dataset registry
-- [x] The catalog: ingest, SQL, semantic search, dedup, curation, Studio
-- [~] Streaming reads: LeRobot v3 and Zarr metadata + proprio today; frames and embeddings next
-- [ ] Close the gaps above, starting with rosbag state/action and YAML field mappings
+### Robot data curation
+
+We want to make it possible to trace a policy result back to the exact mix of demonstrations used for training. Today, Forge records which episodes you selected and why.
+
+- [x] Catalog episodes, query them with SQL, and stream LeRobot v3 and Zarr metadata and robot state
+- [x] Flag quality issues in actions, joint states and video
+- [x] Search demonstrations by text or example and verify visual matches against robot motion
+- [x] Review episodes in Studio and record curation decisions with reason codes
+- [ ] Stream video frames for embedding
+- [ ] Save versioned selections and export them to LeRobot or RLDS
+- [ ] Mix datasets by weight, with selection rules for different robot embodiments
+- [ ] Distribute embedding and curation across GPUs
+- [ ] Link each training mixture to policy evaluation results
+
+### Format toolkit and integrations
+
+- [x] Convert, inspect, score, lint, filter, deduplicate, segment, tokenize and visualize datasets
+- [x] Read and write MCAP without ROS, use cloud storage and resolve dataset registry IDs
+- [x] Write q01 / q99 quantiles in LeRobot v3 `stats.json` for π0.5-style training
+- [ ] Close the [known gaps](#known-limitations), starting with rosbag state/action and YAML field mappings
 - [ ] Trim idle starts and ends on write (`convert --trim-idle`)
-- [x] q01 / q99 quantiles in LeRobot v3 `stats.json` (needed by π0.5-style training)
-- [ ] Train / val / test split by episode or session
-- [ ] Snapshots + export: a curated catalog selection → LeRobot / RLDS for training
-- [ ] `forge push` to the Hugging Face Hub
-- [ ] Episode-length outliers, failed-take detection, action-to-state lag, camera drift
-- [ ] Depth and point clouds · GR00T writer · distributed conversion
+- [ ] Split training, validation and test sets by episode or session
+- [ ] Add `forge push` for the Hugging Face Hub
+- [ ] Detect episode-length outliers, failed takes, action-to-state lag and camera drift
+- [ ] Support depth and point clouds, GR00T writing and distributed conversion
 
 ## Development
 

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Data credits · Forge</title>
+    <link rel="stylesheet" href="pages.css" />
+  </head>
+  <body>
+    <main>
+      <a href="../../index.html">← Forge</a>
+      <h1>Data credits</h1>
+      <p>
+        The sample frames and robot state traces come from Khazatsky et al.,
+        <a href="https://droid-dataset.github.io/"
+          >DROID, A Large-Scale In-The-Wild Robot Manipulation Dataset</a
+        >
+        (RSS 2024), via the
+        <a
+          href="https://huggingface.co/datasets/lerobot/droid_100/tree/87301a2d2e99340e2010c9ef0f1d8e780b08aaf9"
+          >LeRobot DROID 100 snapshot</a
+        >. DROID attribution under
+        <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+        The LeRobot dataset card also lists MIT.
+      </p>
+      <p>
+        Forge sampled three frames from the first exterior camera per episode,
+        re-encoded them as WebP and downsampled the first three state channels
+        to 64 points. The quality lab also shows 60 consecutive frames of
+        episode 093 and copies with injected sensor and video faults. The demo
+        uses the
+        <a
+          href="https://github.com/arpitg1304/forge/tree/main/forge/catalog/catalog_example_droid_100"
+          >example catalog</a
+        >
+        for labels, scores and SigLIP embeddings. Episode numbers are zero-based
+        snapshot positions.
+      </p>
+      <p>
+        Visual matches use the highest cosine across shared cameras after
+        normalizing each pooled embedding. The saved labels predate this
+        normalization change. The online review is independent of those earlier
+        decisions.
+      </p>
+    </main>
+  </body>
+</html>

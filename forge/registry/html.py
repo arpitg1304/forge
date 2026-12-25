@@ -527,7 +527,7 @@ TEMPLATE = """\
 <div class="page-wrapper">
 
 <div class="header">
-  <div class="logo">Forge</div>
+  <a class="logo" style="text-decoration:none" href="index.html">← Forge</a>
   <h1>Dataset Registry</h1>
   <p class="subtitle">Curated robotics datasets for training, evaluation, and research</p>
   <a class="facts-link" href="labels.html">⚒ Dataset facts labels &rarr;</a>
