@@ -202,3 +202,19 @@ separately. Inspect sample match density first. A dense edge set can exhaust
 RAM even with blocked comparison. The synthetic stage measures CPU exact
 matching at 1,152 dimensions and saves the planted pairs separately. Keep
 catalogs, local paths and machine metadata private when sharing results.
+
+### Precision repeatability
+
+Use separate processes to compare two FP16 runs. The independent decode
+checks hash ordered camera names, sampled frame indices, episode hashes,
+array shapes, data types and pixels. They cannot prove that the exact same
+pixels reached the model during the timed runs.
+
+```bash
+python -m bench.precision "$droid" --precision fp16 > "$out/fp16-repeat.json"
+python -m bench.thresholds "$out/fp16.json" "$out/fp16-repeat.json" > "$out/repeat-thresholds.json"
+for n in 1 2; do
+  python -m bench.frame_digest "$droid" > "$out/pixels-$n.json"
+done
+diff "$out/pixels-1.json" "$out/pixels-2.json"
+```

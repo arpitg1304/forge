@@ -38,12 +38,17 @@ def check(path, data):
         assert data["peak_rss_bytes"] > 0 and data["elapsed_seconds"] > 0
         assert data["vision_rows"] == 300 and data["images"] > 0
         assert np.isclose(data["images_per_second"], data["images"] / data["elapsed_seconds"])
+    elif "pixels_sha256" in data:
+        assert len(bytes.fromhex(data["pixels_sha256"])) == 32
+        assert data["images"] == 1113 and data["episodes"] == 100
+        assert data == json.loads(path.with_name("droid_100-pixels-1.json").read_text())
     elif "thresholds" in data:
         from bench.thresholds import compare
 
+        repeat = "repeat" in path.name
         trials = [
             json.loads(path.with_name(f"droid_100-sustained-{dtype}.json").read_text())
-            for dtype in ("fp32", "fp16")
+            for dtype in (("fp16", "fp16-repeat") if repeat else ("fp32", "fp16"))
         ]
         assert data == compare(*trials)
     elif "crops" in data:
