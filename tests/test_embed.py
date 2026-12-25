@@ -469,3 +469,24 @@ def test_fp16_registry_isolates_vision_precision(monkeypatch):
     regular._model.vision_model.half.assert_not_called()
     half._model.vision_model.half.assert_called_once_with()
     half._model.text_model.half.assert_not_called()
+
+
+def test_precision_probe_uses_distinct_pairs(tmp_path, monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    from bench import precision
+
+    model = FakeModel()
+    model.device = "cpu"
+    monkeypatch.setattr(precision, "get_model", lambda *args, **kwargs: model)
+    for module in ("torch", "transformers"):
+        if module not in sys.modules:
+            monkeypatch.setitem(sys.modules, module, SimpleNamespace(__version__="test"))
+    source = _make_zarr_with_camera(tmp_path / "probe.zarr", episodes=4)
+    result = precision.measure(source, "cpu", "fp32", 4, 2, 1)
+    assert len(result["best_view_scores"]) == 6
+    assert len(set(result["hashes"])) == result["vision_rows"] == 4
+    assert result["hashes"] == sorted(result["hashes"])
+    with pytest.raises(ValueError, match="distinct"):
+        precision.measure(source, "cpu", "fp32", 5, 2, 1)

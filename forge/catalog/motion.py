@@ -77,27 +77,38 @@ def _aligned_residual(left, right):
     reference = long[offset : offset + len(short)]
     denom = np.maximum(short.std(axis=0), reference.std(axis=0))
     residual = (reference - short) / np.maximum(denom, 1e-6)
-    return residual
+    return residual, denom
 
 
 def alignment_error(left, right):
-    residual = _aligned_residual(left, right)
-    if residual is None:
+    aligned = _aligned_residual(left, right)
+    if aligned is None:
         return None
+    residual, _ = aligned
     return float(np.sqrt(np.mean(residual**2, axis=0)).max())
 
 
 def motion_match(left, right, *, allow_noise=False):
     """Return the raw error and decision, keeping the strict default intact."""
-    residual = _aligned_residual(left, right)
-    if residual is None:
+    aligned = _aligned_residual(left, right)
+    if aligned is None:
         return None, False
+    residual, denom = aligned
     rms = np.sqrt(np.mean(residual**2, axis=0))
     error = float(rms.max())
     if error <= MAX_ERROR:
         return error, True
-    if not allow_noise or error > NOISE_LIMIT or len(residual) < 64:
+    if not allow_noise or error > 2 * NOISE_LIMIT or len(residual) < 64:
         return error, False
+    if error > NOISE_LIMIT:
+        # Cropping can discard much of a joint's range. Bound the resulting
+        # allowance by both the original motion and twice the aligned scale.
+        if len(left.state) == len(right.state):
+            return error, False
+        full = max((left.state, right.state), key=len).std(axis=0)
+        scale = np.maximum(denom, 1e-6)
+        if np.any(rms * scale > NOISE_LIMIT * np.maximum(scale, full)):
+            return error, False
     # Only relax the threshold for diffuse, approximately uncorrelated errors.
     # Large persistent offsets, isolated glitches and drift are contrary evidence.
     selected = rms > MAX_ERROR

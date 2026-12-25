@@ -57,3 +57,26 @@ def test_perceptual_query_labels():
     ambiguous = evaluate({"original": vectors, "copy": vectors[[0, 0]]})["copy"]
     assert ambiguous["thresholds"]["0.97"]["fp"] == 1
     assert ambiguous["thresholds"]["0.97"]["fn"] == 1
+
+
+def test_precision_sweep_tracks_identity_and_threshold_equality():
+    from bench.thresholds import compare
+
+    base = dict(
+        hashes=["a", "b", "c"],
+        episodes=3,
+        snapshot="data",
+        revision="model",
+        sample_hz=1,
+        images=3,
+        vision_rows=3,
+        best_view_scores=[0.97, 0.9699, 0.8],
+    )
+    new = dict(base, best_view_scores=[0.9699, 0.97, 0.8])
+    result = compare(base, new)["thresholds"]["0.97"]
+    assert result["gained"] == result["lost"] == 1
+    assert result["within_001"] == result["changed_within_001"] == 2
+    with pytest.raises(ValueError, match="hashes"):
+        compare(base, dict(new, hashes=["b", "a", "c"]))
+    with pytest.raises(ValueError, match="scores"):
+        compare(base, dict(new, best_view_scores=[0.9]))

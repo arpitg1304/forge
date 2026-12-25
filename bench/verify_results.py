@@ -33,6 +33,33 @@ def check(path, data):
                 assert 0 <= item["clean_flags"] <= data["config"]["trials"]
                 if item["exact_spans"] is not None:
                     assert 0 <= item["exact_spans"] <= item["detected"]
+    elif "best_view_scores" in data:
+        assert data["episodes"] == 100 and len(data["best_view_scores"]) == 4950
+        assert data["peak_rss_bytes"] > 0 and data["elapsed_seconds"] > 0
+        assert data["vision_rows"] == 300 and data["images"] > 0
+        assert np.isclose(data["images_per_second"], data["images"] / data["elapsed_seconds"])
+    elif "thresholds" in data:
+        from bench.thresholds import compare
+
+        trials = [
+            json.loads(path.with_name(f"droid_100-sustained-{dtype}.json").read_text())
+            for dtype in ("fp32", "fp16")
+        ]
+        assert data == compare(*trials)
+    elif "crops" in data:
+        from collections import Counter
+
+        rows = data["crops"]
+        assert len({r[0] for r in rows}) == 48
+        assert len({tuple(r[:3]) for r in rows}) == len(rows)
+        counts = Counter(r[2] for r in rows)
+        assert counts.pop("different_take") == 48 * 23
+        assert len(counts) == 6 and set(counts.values()) == {48}
+        for eid, target, case, error, previous, accepted in rows:
+            assert (eid != target) == (case == "different_take")
+            assert error is None or 0 <= error < np.inf
+            assert not accepted or error is not None and error <= 0.15
+            assert previous == (accepted and error <= 0.075)
     elif "runs" in data:
         runs = data["runs"]
         probe = path.name.endswith("-fp16.json")

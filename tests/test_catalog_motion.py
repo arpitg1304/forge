@@ -231,3 +231,22 @@ def test_noise_flag_requires_motion_before_writes(tmp_path):
     assert result.exit_code != 0
     assert "--verify-motion" in result.stdout
     assert cat.sql("SELECT * FROM curation_labels").num_rows == 0
+
+
+def test_noise_on_trimmed_motion_has_local_and_full_limits():
+    from forge.catalog.motion import motion_match
+
+    rng = np.random.default_rng(17)
+    state = rng.normal(size=(500, 3))
+    state[:50, 0] *= 5
+    full = Trace(state, 10)
+    crop = state[50:-50]
+    noise = rng.normal(size=crop.shape)
+    query = Trace(crop + noise * [0.11, 0.04, 0.04], 10)
+    error = alignment_error(full, query)
+    assert 0.075 < error < 0.15
+    assert motion_match(full, query) == (error, False)
+    assert motion_match(query, full, allow_noise=True) == (error, True)
+    for delta in (noise * [0.17, 0, 0], noise * [0, 0.1, 0], [0.11, 0, 0]):
+        assert not motion_match(full, Trace(crop + delta, 10), allow_noise=True)[1]
+    assert not motion_match(query, Trace(crop, 10), allow_noise=True)[1]

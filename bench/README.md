@@ -150,3 +150,55 @@ for ds in droid_100 aloha_static_coffee; do
   python -m bench.embed_compare "$path" --device mps --probe-fp16 > "$out-fp16.json"
 done
 ```
+
+## Sustained precision and cropped motion checks
+
+Use the pinned local paths above. Each precision process warms one image,
+then times embedding on the first 100 DROID episodes with a new catalog.
+Peak RSS includes setup through embedding. Pair scoring is outside the
+timer. Scores follow combinations of the sorted episode hashes, taking
+the maximum cosine over shared cameras. Keep these probes small because
+all pairs are retained. The threshold sweep counts both gains and losses. To save the comparison,
+run the commands below. The standard retrieval thresholds are supplemented
+by 0.85, 0.88, 0.92 and 0.94 to cover the denser part of the DROID distribution.
+
+```bash
+out=$(mktemp -d)
+for dtype in fp32 fp16; do
+  python -m bench.precision "$droid" --precision "$dtype" > "$out/$dtype.json"
+done
+python -m bench.thresholds "$out/fp32.json" "$out/fp16.json" > "$out/thresholds.json"
+python -m bench.crops "$droid" > "$out/droid-crops.json"
+python -m bench.crops "$coffee" > "$out/coffee-crops.json"
+```
+
+The first 24 episodes use seed 42 to replay the original noise experiment.
+The next 24 use seed 137. Each group compares each noisy crop to all 24
+references. The previous decision uses the same aligned residuals with
+the original 7.5% ceiling. The archived results are [here](../docs/reports/curation_cpu.md).
+
+## Desktop run on Linux with CUDA
+
+Use a CUDA-enabled PyTorch environment with GNU time, an editable install
+of `.[catalog,lerobot,video,embed]` and a local LeRobot v3 BridgeData V2
+snapshot. Keep the snapshot at a fixed revision and record its Hub commit
+alongside the results. Each command requires a **new** output directory.
+Run the pilot first and inspect its coverage, score changes and GPU memory
+before scheduling the long stages.
+
+```bash
+bash bench/desktop.sh "$BRIDGE" results-pilot pilot
+bash bench/desktop.sh "$BRIDGE" results-full full
+bash bench/desktop.sh "$BRIDGE" results-synthetic synthetic
+```
+
+The pilot measures decode, compares batching on eight episodes, and sweeps
+100 episodes at 1 Hz with pinned FP32, FP16 and experimental CUDA BF16 vision.
+The full stage uses the default FP32 checkpoint, records its catalog model ID,
+and saves a persistent catalog, per-command JSON and GNU time logs. Verify the
+checkpoint against the pilot before comparing. On interruption, reuse the
+catalog with the same Forge command to resume and record the partial timing
+separately. Inspect sample match density first. A dense edge set can exhaust
+RAM even with blocked comparison. The synthetic stage measures CPU exact
+matching at 1,152 dimensions and saves the planted pairs separately. Keep
+catalogs, local paths and machine metadata private when sharing results.

@@ -229,7 +229,10 @@ See the [controlled evaluation](../../docs/reports/curation_cpu.md#motion-verifi
 For synchronized copies with small independent sensor errors, preview with
 `--verify-motion --allow-motion-noise --dry-run`. Strict matches are unchanged.
 This option lets an alignment with at least 64 frames exceed 5% normalized
-RMS error up to 7.5% if each channel above 5% has diffuse residuals. After
+RMS error up to 7.5% if each channel above 5% has diffuse residuals. For
+unequal lengths, the scale may increase to the longer take’s full standard
+deviation, capped at twice the aligned scale. The reported error always uses
+the aligned scale, so an accepted crop can report up to 15% error. After
 scaling those residuals to unit RMS, the largest magnitude must be at most
 5, and the absolute mean and absolute mean product of adjacent samples must
 each be at most 4 divided by the square root of the frame count. These are
