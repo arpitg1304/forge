@@ -132,6 +132,10 @@ cat.sql("SELECT task, count(*) FROM episodes GROUP BY task")   # -> pyarrow.Tabl
   is decided at curation, never baked into the edge. `forge catalog dedup`
   computes them from the Phase 2 embeddings (cosine, max over shared cameras;
   idempotent). Exact cosine runs in upper-triangular blocks with no episode cap.
+  Forge normalizes pooled vectors before comparison. Older builds used raw
+  dot products for pooled vectors. Existing edge rows are immutable and
+  rerunning dedup does not replace them. Use a fresh catalog for a clean
+  comparison when older edges are present.
   `--block-size` defaults to 2048. Smaller blocks reduce temporary memory.
   Compute remains quadratic. Memory also scales with the vectors and the
   number of matching pairs. See the [benchmark commands](../../bench/README.md).
@@ -177,7 +181,7 @@ in place so gc becomes possible later, but it is not implemented.
 
 ## Quality scorer compatibility
 
-New scores use `q-v2-proprio`. Gripper channels and physical command limits are
+New scores use `q-v3-proprio`. Gripper channels and physical command limits are
 explicit, and unsupported motion can leave `overall_score` null. Existing rows
 remain available with their original scorer version. Recompute quality reports
 and recalibrate thresholds before comparing old and new results. Re-ingesting

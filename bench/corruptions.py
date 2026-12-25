@@ -37,7 +37,11 @@ def cases(fps, rng):
     ]:
         a = q.copy()
         a[i, 0] = value
-        yield flag, clean, analyze(flag, a, q, t), None
+        fault = analyze(flag, a, q, t)
+        yield flag, clean, fault, None
+        if flag == "psd_high_band_chatter":
+            kind = "action_spike_candidate"
+            yield kind, clean, fault, (kind, i, i + 1)
 
     for flag, offset in [("duplicate_timestamps", 1), ("out_of_order_timestamps", 2)]:
         times = t.copy()
@@ -85,6 +89,7 @@ def measure(fps, trials, seed):
                     any(
                         (e.kind, e.start_frame, e.end_frame) == span
                         and (flag != "stuck_joint_candidate" or e.channels == [1])
+                        and (flag != "action_spike_candidate" or e.channels == [0])
                         for e in damaged.events
                     )
                 )

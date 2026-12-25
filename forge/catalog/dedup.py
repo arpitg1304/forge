@@ -68,7 +68,7 @@ def _collect_pairs(ids, vectors, threshold, block_size, pair_sim):
                 if a == b:
                     continue
                 key = (a, b) if a < b else (b, a)
-                pair_sim[key] = max(pair_sim.get(key, -1.0), float(sim[x, y]))
+                pair_sim[key] = max(pair_sim.get(key, -1.0), min(1.0, float(sim[x, y])))
 
 
 def compute_dedup_edges(
@@ -111,7 +111,13 @@ def compute_dedup_edges(
         if not np.all(lengths == lengths[0]):
             raise ValueError(f"Inconsistent embedding dimensions for camera {cameras[lo]!r}")
         matrix = vectors.flatten().to_numpy().reshape(hi - lo, -1)
-        _collect_pairs(ids[lo:hi], np.nan_to_num(matrix), threshold, block_size, pair_sim)
+        # The mean of normalized frame embeddings is not generally a unit
+        # vector. Normalize here so previously stored pooled vectors work too.
+        norms = np.sqrt(np.einsum("ij,ij->i", matrix, matrix, dtype=np.float64))
+        usable = np.isfinite(norms) & (norms > 0)
+        unit = np.zeros_like(matrix)
+        np.divide(matrix, norms[:, None], out=unit, where=usable[:, None])
+        _collect_pairs(ids[lo:hi], unit, threshold, block_size, pair_sim)
         lo = hi
     stats.compare_seconds = perf_counter() - start
     stats.pairs_found = len(pair_sim)
