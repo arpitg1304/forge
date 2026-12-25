@@ -1,0 +1,72 @@
+{
+  "machine": "Apple M5 Pro, 64 GiB, macOS 26.3.2 arm64",
+  "date_local": "2026-12-24",
+  "timezone": "America/New_York",
+  "reproduce": "../../../bench/README.md",
+  "series": [
+    {
+      "revision": "e0468e8a5801f30c1f2d2e32c0f8917ce1763e6d",
+      "description": "CPU baseline including DROID ingestion and pilot flags",
+      "files": [
+        "10000-1152.json",
+        "10000-128.json",
+        "100000-128.json",
+        "250000-128.json",
+        "50415-1152.json",
+        "50415-128.json",
+        "droid100.json",
+        "droid1000.json",
+        "droid5000.json",
+        "droid95658.json",
+        "pilot-flags.json",
+        "pilot-flags.sql",
+        "quality.json"
+      ]
+    },
+    {
+      "revision": "76dfb7c1b4b38abc7f2c6ab435c7cceb1bed49ea",
+      "description": "Sparse exact search, synthetic unit vectors",
+      "files": [
+        "sparse/1000000-128.json",
+        "sparse/250000-128.json",
+        "sparse/500000-128.json",
+        "sparse/50415-128.json"
+      ]
+    },
+    {
+      "revision": "e60e86e80a78672b0c2ce7a03fa1f322e7076eab",
+      "description": "q-v3-proprio and controlled copy retrieval on Apple MPS",
+      "files": [
+        "aloha_static_coffee-quality.json",
+        "aloha_static_coffee-siglip.json",
+        "droid_100-quality.json",
+        "droid_100-siglip.json",
+        "quality-v3.json"
+      ]
+    }
+  ],
+  "sha256": {
+    "10000-1152.json": "08bb80efbac8696696a5b05a154f047ac02d3c9c59057f52c3cf0c83775b4e6d",
+    "10000-128.json": "1ddec3da89d32ff2e5fe16bd4de4286854f5d487fe8a5bc7bcf3af7d30e2dd9c",
+    "100000-128.json": "fe68ba14de1e61e888202b8e9dca768ed340a6fb2ffd7397b786b4daa7d9ebef",
+    "250000-128.json": "960dcbadfa8358fb893269c755321730aa181283f9031e8982d438e96ed5f8c9",
+    "50415-1152.json": "1b1c90d682fc0f744bd9d231b7567bc1f6cf08c1d846b6b5521296104ef12840",
+    "50415-128.json": "4ddc010046cb4628be4266f561c26a2bfaab839b931225ab616aa6869a0022e9",
+    "aloha_static_coffee-quality.json": "f24283b2f5e2ae9e79cfdf91b25fd990b3380c4c536cf1c52ed86e2d19cb9048",
+    "aloha_static_coffee-siglip.json": "908b276b617dfca72aae37b56cf1cf1b4fa1c605655f45dcc48ebd6e93608b81",
+    "droid100.json": "b2026af74f32883f668d1d4aee58ecd76d40332fea2636b548c2631b91602db7",
+    "droid1000.json": "ec3554b4771abdebbcc93aba2c13b0788eac98211591af5fedec54b39c64a335",
+    "droid5000.json": "601e18b3ca84c12707a55f6537ff065e796f69d77784bee49c16fa5a7c8c3b18",
+    "droid95658.json": "22bff39276eb891a4ee3c5344d14c1090426255d730868c7abe29cc36f1feff6",
+    "droid_100-quality.json": "1bfde059a649847196117e89542f8450188a0e967f725c885d194b1c55761d13",
+    "droid_100-siglip.json": "acc612175062c44f902c0af8a1028a505a82f411dea722a3559cf83713a4bb01",
+    "pilot-flags.json": "ea3d7aa04cdba2b5968db142be333a8461e1a2b6857ab2763956a574a3e559ad",
+    "pilot-flags.sql": "ce0c872f02c07b6a620155233d44bb4a99fbf39431a24ad25ea34c1d84007921",
+    "quality-v3.json": "7b0cf495f0d3f012890a436d36fdd9fb59d7511aa08bec705dc1771cd35c2277",
+    "quality.json": "32bfba503a952914994b10653129140ef6b2ca7f11ea9c42eca57e225abc3f7f",
+    "sparse/1000000-128.json": "c7e89d2e79a96f666962dfcedb76248f7fa725e48769db6954b754e69e9896d0",
+    "sparse/250000-128.json": "cf6518c4620e44fbcf7abbd6095f56fc2989e0aa5f760bc7544dfb07d47c8737",
+    "sparse/500000-128.json": "4648ee14458ff618d44c45437ac458995e766fab3de16a26473170e4251e9494",
+    "sparse/50415-128.json": "33f25a599ec0e9c90e8d3686b7b281f6ef1ded12fe1ee2e16fff07c10d440afc"
+  }
+}

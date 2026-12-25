@@ -2,12 +2,15 @@
 
 December 24, 2026 · 64 GiB unified memory · macOS 26.3.2 · Python 3.12.13 · NumPy 2.2.6 · DuckDB 1.5.4 · PyArrow 23.0.1
 
-The [raw measurements](curation_cpu/) come from the Forge implementation at
-`7ac720b` with the [benchmark instrumentation](../../bench/README.md) added here.
+The [raw measurements](curation_cpu/) include an initial baseline (`e0468e8`),
+an optimized sparse comparison run (`76dfb7c`) and follow-up quality and
+video checks. See the [archive manifest](curation_cpu/manifest.json) and
+[reproduction guide](../../bench/README.md).
 These are individual runs on a working laptop. Some runs overlapped other
 benchmarks. Use the timings as observations, not as controlled speedup estimates.
-RSS includes setup, generation and evaluation. Each command starts a new process
-and uses a fresh temporary catalog.
+RSS includes setup, generation and evaluation. Each timed command starts a
+new process and uses a fresh temporary catalog. The video checks used Apple
+Metal. Ingest and synthetic comparisons ran on CPU.
 
 ## DROID streaming ingest
 
@@ -61,7 +64,7 @@ It cannot tell us how well embeddings distinguish similar robot tasks.
 The timer includes reading vectors, blocked comparisons and writing matches.
 At 250,000 vectors the search covers 31,249,875,000 distinct pairs.
 
-## Controlled quality checks
+## Controlled quality checks (q-v2 baseline)
 
 Each of ten cases used ten six-second synthetic trajectories or generated
 image sequences at each of 15, 30 and 50 FPS. The seed controls signal phase,
@@ -86,7 +89,9 @@ action experiment uses high-frequency chatter as a proxy. At 15 FPS its
 8 Hz band is above Nyquist, so all ten trials correctly reported that metric
 as unavailable. A dedicated spike detector would need a different signal.
 
-## Reproduce
+## Reproduce the baseline
+
+Use revision `e0468e8` for the baseline, including its original quality flags.
 
 Install the [benchmark dependencies](../../bench/README.md) and run from the repository root.
 The DROID runs transfer data over the network. Choose a smaller limit for a pilot.
@@ -102,3 +107,90 @@ for n in 10000 50415; do
   python -m bench.run dedup --episodes "$n" --dim 1152 --pairs 500
 done
 ```
+
+## Follow-up quality checks
+
+Revision `e60e86e` adds two review signals in `q-v3-proprio`. Neither changes
+the numeric score. The [paired synthetic rerun](curation_cpu/quality-v3.json)
+localized 30/30 isolated spikes, including all ten at 15 FPS, and 29/30
+temporary freezes. The original spectral check still abstains at 15 FPS.
+None of the targeted flags appeared in its paired synthetic control.
+
+We also injected faults into copies of recorded signals. For each signal we
+picked the channel with the most nonzero steps, breaking ties by index. The
+freeze holds a centered second at its initial value. The spike adds three
+times the action channel's full range to one sample at the start of that
+window. A hit requires the correct channel and exact frame boundaries.
+
+| Source | Eligible episodes | Spikes localized | Freezes localized | Original episodes with a stuck-channel flag |
+|---|---:|---:|---:|---:|
+| [DROID 100](curation_cpu/droid_100-quality.json) | 99 | 99 | 77 | 10 |
+| [ALOHA coffee](curation_cpu/aloha_static_coffee-quality.json) | 50 | 50 | 19 | 13 |
+
+DROID episode 79 had only 13 frames at 15 FPS. It could not fit a one-second
+freeze and was excluded from both trials. No original episode triggered a
+spike flag. The original signals have no human fault labels, so baseline
+flags cannot establish false-positive rates. The spike test uses large
+excursions. Freeze detection deliberately requires a discontinuous recovery,
+which can miss holds that resume smoothly. Exact boundaries are also harder
+to recover when a channel is already stationary at the injection point.
+
+## Controlled copy retrieval
+
+We used the first 12 episodes per dataset and one camera each. Each of the
+12 original vectors was compared against 60 queries, giving 60 positive
+and 660 negative pairs per dataset. A positive shares the source episode ID.
+Different takes of the same task count as negatives. This measures controlled
+copy retrieval on actual camera footage, not natural duplicate prevalence.
+
+Each query is an exact vector copy, JPEG quality 35 re-encoding of sampled
+images, 70% pixel brightness, a central 80% crop in time, or a 5% start trim.
+We averaged six evenly spaced SigLIP frame embeddings per view on Apple MPS.
+The catalog at 0.97 was cross-checked against independently computed float64
+cosines. The linked files include the complete matrices and seven thresholds.
+
+| Source and camera | Threshold | TP | FP | FN | Precision | Recall |
+|---|---:|---:|---:|---:|---:|---:|
+| [DROID exterior 1](curation_cpu/droid_100-siglip.json) | 0.97 | 48 | 0 | 12 | 100% | 80% |
+| DROID exterior 1 | 0.995 | 32 | 0 | 28 | 100% | 53.3% |
+| [ALOHA coffee overhead](curation_cpu/aloha_static_coffee-siglip.json) | 0.97 | 48 | 527 | 12 | 8.3% | 80% |
+| ALOHA coffee overhead | 0.995 | 13 | 10 | 47 | 56.5% | 21.7% |
+
+At 0.97, both datasets missed all 12 JPEG queries. Different coffee takes
+often exceeded the threshold even for an unchanged query. Raising it to
+0.999 isolated exact copies here but missed all other variants. Calibrate
+on reviewed examples from each collection before applying a curation policy.
+The sample is too small to recommend a universal threshold.
+
+Before the cosine correction, raw dot products at 0.97 recovered only two of
+12 identical pooled vectors on DROID and none on ALOHA. Normalizing the
+episode means recovered all 12 on both sets. The fix applies to comparisons
+on stored vectors. It does not rewrite existing dedup edges.
+
+## Sparse exact comparison
+
+Revision `76dfb7c` skips coordinate enumeration for tiles with no matches.
+The input vectors were already normalized. These timings precede the later
+pooled-vector correction. The [raw runs](curation_cpu/sparse/) use the same
+128 dimensions, seed 42, 2,048-row tiles, 0.97 threshold and 500 planted pairs
+as the baseline. Each recovered all 500 with no extra edges. Time remains
+quadratic, and dense match sets can use substantially more memory.
+
+
+| Vectors | Distinct pairs | Seconds | Peak RSS, MiB |
+|---:|---:|---:|---:|
+| 50,415 | 1,270,810,905 | 1.02 | 432.6 |
+| 250,000 | 31,249,875,000 | 14.74 | 1,162.4 |
+| 500,000 | 124,999,750,000 | 53.87 | 1,793.2 |
+| 1,000,000 | 499,999,500,000 | 277.46 | 3,288.0 |
+
+The million-vector run overlapped the Metal evaluation and some regression
+tests. Its time includes catalog reads and edge writes, excluding vector
+generation and answer-key evaluation. It is a single CPU observation on a
+sparse synthetic workload. No million-episode video corpus was processed.
+
+Check the [archive](curation_cpu/manifest.json) with
+`python -m bench.verify_results` from the repository root. The verifier
+checks file hashes, batch counts, planted-pair outcomes and trial summaries,
+and recalculates every precision, recall and F1 value from the saved cosine
+matrices. The archive contains no video, model weights or catalog dumps.

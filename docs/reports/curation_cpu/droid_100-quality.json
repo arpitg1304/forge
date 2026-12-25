@@ -1,0 +1,1904 @@
+{
+  "snapshot": "87301a2d2e99340e2010c9ef0f1d8e780b08aaf9",
+  "summary": {
+    "freeze": {
+      "controls": 99,
+      "baseline_flagged": 10,
+      "injections": 99,
+      "exact": 77
+    },
+    "spike": {
+      "controls": 99,
+      "baseline_flagged": 0,
+      "injections": 99,
+      "exact": 99
+    }
+  },
+  "episodes": [
+    {
+      "id": "episode_000000",
+      "start": 75,
+      "stop": 90,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000001",
+      "start": 111,
+      "stop": 126,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000002",
+      "start": 63,
+      "stop": 78,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000003",
+      "start": 95,
+      "stop": 110,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000004",
+      "start": 99,
+      "stop": 114,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000005",
+      "start": 36,
+      "stop": 51,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000006",
+      "start": 83,
+      "stop": 98,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000007",
+      "start": 290,
+      "stop": 305,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 5,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000008",
+      "start": 49,
+      "stop": 64,
+      "freeze": {
+        "channel": 1,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000009",
+      "start": 172,
+      "stop": 187,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000010",
+      "start": 171,
+      "stop": 186,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 5,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000011",
+      "start": 194,
+      "stop": 209,
+      "freeze": {
+        "channel": 1,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 3,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000012",
+      "start": 99,
+      "stop": 114,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000013",
+      "start": 90,
+      "stop": 105,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000014",
+      "start": 170,
+      "stop": 185,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000015",
+      "start": 108,
+      "stop": 123,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000016",
+      "start": 79,
+      "stop": 94,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000017",
+      "start": 124,
+      "stop": 139,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000018",
+      "start": 87,
+      "stop": 102,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000019",
+      "start": 78,
+      "stop": 93,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": false
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000020",
+      "start": 87,
+      "stop": 102,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000021",
+      "start": 38,
+      "stop": 53,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000022",
+      "start": 99,
+      "stop": 114,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000023",
+      "start": 116,
+      "stop": 131,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": true,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000024",
+      "start": 525,
+      "stop": 540,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000025",
+      "start": 271,
+      "stop": 286,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000026",
+      "start": 52,
+      "stop": 67,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000027",
+      "start": 175,
+      "stop": 190,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000028",
+      "start": 191,
+      "stop": 206,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000029",
+      "start": 106,
+      "stop": 121,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000030",
+      "start": 173,
+      "stop": 188,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000031",
+      "start": 91,
+      "stop": 106,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": false
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000032",
+      "start": 96,
+      "stop": 111,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": false
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000033",
+      "start": 133,
+      "stop": 148,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000034",
+      "start": 122,
+      "stop": 137,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000035",
+      "start": 141,
+      "stop": 156,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000036",
+      "start": 210,
+      "stop": 225,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": false
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000037",
+      "start": 97,
+      "stop": 112,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000038",
+      "start": 105,
+      "stop": 120,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000039",
+      "start": 334,
+      "stop": 349,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000040",
+      "start": 409,
+      "stop": 424,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000041",
+      "start": 37,
+      "stop": 52,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": true,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000042",
+      "start": 158,
+      "stop": 173,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": false
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000043",
+      "start": 71,
+      "stop": 86,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000044",
+      "start": 187,
+      "stop": 202,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000045",
+      "start": 139,
+      "stop": 154,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000046",
+      "start": 152,
+      "stop": 167,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": false
+      },
+      "spike": {
+        "channel": 3,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000047",
+      "start": 57,
+      "stop": 72,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 3,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000048",
+      "start": 107,
+      "stop": 122,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000049",
+      "start": 73,
+      "stop": 88,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000050",
+      "start": 666,
+      "stop": 681,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000051",
+      "start": 80,
+      "stop": 95,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": false
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000052",
+      "start": 295,
+      "stop": 310,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000053",
+      "start": 186,
+      "stop": 201,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000054",
+      "start": 55,
+      "stop": 70,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": false
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000055",
+      "start": 95,
+      "stop": 110,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": true,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000056",
+      "start": 293,
+      "stop": 308,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000057",
+      "start": 144,
+      "stop": 159,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": true,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000058",
+      "start": 99,
+      "stop": 114,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": false
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000059",
+      "start": 66,
+      "stop": 81,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": false
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000060",
+      "start": 64,
+      "stop": 79,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000061",
+      "start": 17,
+      "stop": 32,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": true,
+        "baseline_exact": false,
+        "injected_exact": false
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000062",
+      "start": 405,
+      "stop": 420,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000063",
+      "start": 101,
+      "stop": 116,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": false
+      },
+      "spike": {
+        "channel": 3,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000064",
+      "start": 134,
+      "stop": 149,
+      "freeze": {
+        "channel": 1,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 3,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000065",
+      "start": 92,
+      "stop": 107,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000066",
+      "start": 62,
+      "stop": 77,
+      "freeze": {
+        "channel": 1,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000067",
+      "start": 134,
+      "stop": 149,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": true,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000068",
+      "start": 98,
+      "stop": 113,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": false
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000069",
+      "start": 193,
+      "stop": 208,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": false
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000070",
+      "start": 42,
+      "stop": 57,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000071",
+      "start": 212,
+      "stop": 227,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000072",
+      "start": 160,
+      "stop": 175,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": false
+      },
+      "spike": {
+        "channel": 5,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000073",
+      "start": 187,
+      "stop": 202,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000074",
+      "start": 76,
+      "stop": 91,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000075",
+      "start": 105,
+      "stop": 120,
+      "freeze": {
+        "channel": 1,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000076",
+      "start": 78,
+      "stop": 93,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000077",
+      "start": 42,
+      "stop": 57,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": true,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000078",
+      "start": 154,
+      "stop": 169,
+      "freeze": {
+        "channel": 1,
+        "changed": true,
+        "baseline_flag": true,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000079",
+      "skipped": true
+    },
+    {
+      "id": "episode_000080",
+      "start": 562,
+      "stop": 577,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000081",
+      "start": 144,
+      "stop": 159,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": false
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000082",
+      "start": 188,
+      "stop": 203,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 5,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000083",
+      "start": 38,
+      "stop": 53,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000084",
+      "start": 806,
+      "stop": 821,
+      "freeze": {
+        "channel": 1,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000085",
+      "start": 57,
+      "stop": 72,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000086",
+      "start": 35,
+      "stop": 50,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": false
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000087",
+      "start": 279,
+      "stop": 294,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": false
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000088",
+      "start": 56,
+      "stop": 71,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000089",
+      "start": 85,
+      "stop": 100,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": false
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000090",
+      "start": 323,
+      "stop": 338,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 3,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000091",
+      "start": 42,
+      "stop": 57,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000092",
+      "start": 55,
+      "stop": 70,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000093",
+      "start": 97,
+      "stop": 112,
+      "freeze": {
+        "channel": 1,
+        "changed": true,
+        "baseline_flag": true,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000094",
+      "start": 92,
+      "stop": 107,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": true,
+        "baseline_exact": false,
+        "injected_exact": false
+      },
+      "spike": {
+        "channel": 3,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000095",
+      "start": 71,
+      "stop": 86,
+      "freeze": {
+        "channel": 1,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": false
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000096",
+      "start": 161,
+      "stop": 176,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": false
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000097",
+      "start": 281,
+      "stop": 296,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 3,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000098",
+      "start": 552,
+      "stop": 567,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    },
+    {
+      "id": "episode_000099",
+      "start": 248,
+      "stop": 263,
+      "freeze": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      },
+      "spike": {
+        "channel": 0,
+        "changed": true,
+        "baseline_flag": false,
+        "baseline_exact": false,
+        "injected_exact": true
+      }
+    }
+  ]
+}

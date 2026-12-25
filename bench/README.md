@@ -74,3 +74,35 @@ The corruption benchmark changes one signal per synthetic example and checks
 the corresponding flag against a paired control. Counts are per case and FPS.
 An exact span requires matching start and exclusive end frames, plus the
 correct channel for flat joints. Null means no event span is being tested.
+
+## Follow-up measurements
+
+The [results archive](../docs/reports/curation_cpu.md) preserves the original
+runs. To validate the saved files offline, run `python -m bench.verify_results`.
+Write new results to a different directory. Check out the revision listed for
+each series when reproducing historical results.
+
+```bash
+mkdir -p /tmp/forge-rerun
+for n in 50415 250000 500000 1000000; do
+  python -m bench.run dedup --episodes "$n" --dim 128 --pairs 500 > "/tmp/forge-rerun/$n-128.json"
+done
+python -m bench.corruptions --trials 10 --seed 42 > /tmp/forge-rerun/quality.json
+```
+
+For the video and recorded signal checks, use local LeRobot snapshots of
+[lerobot/droid_100](https://huggingface.co/datasets/lerobot/droid_100/tree/87301a2d2e99340e2010c9ef0f1d8e780b08aaf9)
+and [lerobot/aloha_static_coffee](https://huggingface.co/datasets/lerobot/aloha_static_coffee/tree/b144896feb1f37398a862927b22cd3abdf005a6b).
+Install the embed extra and cache the SigLIP revision in `bench/perceptual.py`
+before enabling offline mode. Choose `--device cpu` on hosts without Metal.
+
+```bash
+export HF_HUB_OFFLINE=1
+hub="$HOME/.cache/huggingface/hub"
+droid="$hub/datasets--lerobot--droid_100/snapshots/87301a2d2e99340e2010c9ef0f1d8e780b08aaf9"
+coffee="$hub/datasets--lerobot--aloha_static_coffee/snapshots/b144896feb1f37398a862927b22cd3abdf005a6b"
+python -m bench.recorded_quality "$droid" > /tmp/forge-rerun/droid_100-quality.json
+python -m bench.recorded_quality "$coffee" > /tmp/forge-rerun/aloha_static_coffee-quality.json
+python -m bench.perceptual "$droid" --camera exterior_image_1_left --device mps > /tmp/forge-rerun/droid_100-siglip.json
+python -m bench.perceptual "$coffee" --camera cam_high --device mps > /tmp/forge-rerun/aloha_static_coffee-siglip.json
+```

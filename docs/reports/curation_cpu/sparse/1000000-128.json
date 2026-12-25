@@ -1,0 +1,35 @@
+{
+  "config": {
+    "command": "dedup",
+    "pairs": 500,
+    "answer_key": null,
+    "threshold": 0.97,
+    "episodes": 1000000,
+    "dim": 128,
+    "block_size": 2048,
+    "seed": 42
+  },
+  "peak_rss_bytes": 3447668736,
+  "platform": "macOS-26.3.2-arm64-arm-64bit",
+  "python": "3.12.13",
+  "numpy": "2.2.6",
+  "timestamp": "2026-12-25T03:27:44.341085+00:00",
+  "elapsed_seconds": 277.4619802501984,
+  "episodes_per_second": 3604.0973941664392,
+  "stats": {
+    "model_id": "synthetic",
+    "threshold": 0.97,
+    "episodes": 1000000,
+    "pairs_found": 500,
+    "pairs_added": 500,
+    "skipped_reason": null,
+    "compare_seconds": 276.55805733287707,
+    "metrics": {
+      "true_positives": 500,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    }
+  }
+}

@@ -258,7 +258,7 @@ Policies: `keep-higher-quality`, `keep-longer`, `keep-first`.
 
 Catalog dedup compares embeddings in blocks, removing the 20,000-episode cap. A smaller `--block-size` reduces temporary memory use. Comparison time still grows quadratically.
 
-In a [synthetic benchmark](bench/README.md) on an Apple Silicon Mac, Forge compared 50,415 vectors of 128 dimensions in 2.99 seconds and found all 500 planted pairs with no extra matches. Real-world accuracy on robot demonstrations remains unmeasured.
+On an M5 Pro, Forge compared 500,000 synthetic 128-dimensional vectors in 53.87 seconds and recovered all 500 planted pairs without extra matches. [Tests on real camera footage](docs/reports/curation_cpu.md#controlled-copy-retrieval) showed that different takes of the same task can look very similar. Review matches in Studio before using `--dedup` to reject episodes.
 
 ### 4. Studio
 
