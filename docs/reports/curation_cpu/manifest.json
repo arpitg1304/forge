@@ -55,6 +55,18 @@
         "droid_100-holdout-siglip.json",
         "droid_100-motion.json"
       ]
+    },
+    {
+      "revision": "ce88bdbc5e98368018e8834c6adb44e1cea07684",
+      "description": "Warm MPS embedding runs and sensor-noise controls",
+      "files": [
+        "aloha_static_coffee-embedding.json",
+        "aloha_static_coffee-fp16.json",
+        "aloha_static_coffee-noise.json",
+        "droid_100-embedding.json",
+        "droid_100-fp16.json",
+        "droid_100-noise.json"
+      ]
     }
   ],
   "sha256": {
@@ -85,6 +97,12 @@
     "aloha_static_coffee-motion.json": "b536f8c6ae3debf6bd967bc36e97d57d9e407d9a85cf16314afa88cdc9b49ac2",
     "droid_100-holdout-motion.json": "0cea1288a9ba2a7916c328dde2c8794c510860ebffe6ce4272ec55c57c921282",
     "droid_100-holdout-siglip.json": "4ef05a9da5dd1bc4d05d12ed7656b0abe22953f344cfc2659e5e50fde5c04a29",
-    "droid_100-motion.json": "38cb24b1adb3bed21c1cb5e9e3691e14cd702b14e511ff505e1e1b8ac84ed729"
+    "droid_100-motion.json": "38cb24b1adb3bed21c1cb5e9e3691e14cd702b14e511ff505e1e1b8ac84ed729",
+    "aloha_static_coffee-embedding.json": "e1c8393f5e26228a8193fe33b6e3ef77fd27c114c580ea7608bd4672f644ad66",
+    "aloha_static_coffee-fp16.json": "dc6a69028cb12235d754aaa4b53030063cd0a7bb3af68039ed1315daf032d17c",
+    "aloha_static_coffee-noise.json": "86b8748fe7faa3f247049b2588f8ec80cf7d8b805ff7ee1caaceede3e43f7236",
+    "droid_100-embedding.json": "bda810bda0f4fbb083405bc977960a6bb0768427da6436a541c906b4f28f97cf",
+    "droid_100-fp16.json": "0d894f218fb7d454201f88632e4c24b933412649f54421a856b3f45da3d7c159",
+    "droid_100-noise.json": "ad08d46bf490acef002225f797019bc5dfb2a7b546ad8490263dd8de58f8b2e0"
   }
 }

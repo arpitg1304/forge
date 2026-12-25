@@ -1,0 +1,69 @@
+{
+  "snapshot": "b144896feb1f37398a862927b22cd3abdf005a6b",
+  "platform": "macOS-26.3.2-arm64-arm-64bit",
+  "device": "mps",
+  "model": "siglip-so400m",
+  "revision": "9fdffc58afc957d1a03a25b10dba0329ab15c2a3",
+  "torch": "2.10.0",
+  "transformers": "5.14.1",
+  "episodes": 8,
+  "sample_hz": 0.15,
+  "runs": [
+    {
+      "image_batch_size": null,
+      "prefetch": false,
+      "elapsed_seconds": 20.312344583217055,
+      "vision_seconds": 19.314068998210132,
+      "decode_seconds": 0.32722895266488194,
+      "vision_calls": 32,
+      "images": 128,
+      "vision_rows": 32,
+      "text_rows": 8,
+      "images_per_second": 6.30158667679157,
+      "max_abs_error": 0.0,
+      "pairs_at_097": 28
+    },
+    {
+      "image_batch_size": 12,
+      "prefetch": true,
+      "elapsed_seconds": 19.821337500121444,
+      "vision_seconds": 19.462239417713135,
+      "decode_seconds": 0.26521962881088257,
+      "vision_calls": 11,
+      "images": 128,
+      "vision_rows": 32,
+      "text_rows": 8,
+      "images_per_second": 6.457687328073383,
+      "max_abs_error": 7.003545761108398e-07,
+      "pairs_at_097": 28
+    },
+    {
+      "image_batch_size": 12,
+      "prefetch": true,
+      "elapsed_seconds": 19.810541917104274,
+      "vision_seconds": 19.451411417219788,
+      "decode_seconds": 0.2671657893806696,
+      "vision_calls": 11,
+      "images": 128,
+      "vision_rows": 32,
+      "text_rows": 8,
+      "images_per_second": 6.4612063887805995,
+      "max_abs_error": 7.003545761108398e-07,
+      "pairs_at_097": 28
+    },
+    {
+      "image_batch_size": null,
+      "prefetch": false,
+      "elapsed_seconds": 20.224591583013535,
+      "vision_seconds": 19.306845541112125,
+      "decode_seconds": 0.23616441152989864,
+      "vision_calls": 32,
+      "images": 128,
+      "vision_rows": 32,
+      "text_rows": 8,
+      "images_per_second": 6.328928793178011,
+      "max_abs_error": 0.0,
+      "pairs_at_097": 28
+    }
+  ]
+}

@@ -8,8 +8,8 @@ video checks. See the [archive manifest](curation_cpu/manifest.json) and
 [reproduction guide](../../bench/README.md).
 These are individual runs on a working laptop. Some runs overlapped other
 benchmarks. Use the timings as observations, not as controlled speedup estimates.
-RSS includes setup, generation and evaluation. Each timed command starts a
-new process and uses a fresh temporary catalog. The video checks used Apple
+RSS includes setup, generation and evaluation. Warm embedding trials share a process. Other timed commands start a
+new process and use a fresh temporary catalog. The video checks used Apple
 Metal. Ingest and synthetic comparisons ran on CPU.
 
 ## DROID streaming ingest
@@ -241,3 +241,66 @@ to their source revisions. The [benchmark guide](../../bench/README.md#motion-ve
 includes reproduction commands. Offline verification recomputes the aggregated
 pair counts from saved visual scores and alignment errors and checks that the
 holdout and original episode IDs are disjoint within each dataset.
+
+## Motion verification with sensor noise
+
+The optional `--allow-motion-noise` check tests whether errors just above the
+strict limit resemble uncorrelated noise. It requires `--verify-motion`.
+Review a dry run before writing labels. See the [decision rule](../../forge/catalog/README.md#noisy-state-recordings).
+
+We used 24 [DROID](curation_cpu/droid_100-noise.json) and 24
+[ALOHA coffee](curation_cpu/aloha_static_coffee-noise.json) state traces.
+This experiment reuses the earlier splits. Those episodes have already been
+examined, so these are sensitivity tests. Each perturbation uses the recorded
+channel's full-episode standard deviation as the unit. The same random draw
+is scaled across noise levels, with seed 42 per dataset.
+
+| Perturbation | Strict confirmations | Noise-tolerant confirmations |
+|---|---:|---:|
+| Independent Gaussian noise, 1% | 48/48 | 48/48 |
+| Independent Gaussian noise, 5% | 0/48 | 48/48 |
+| Independent Gaussian noise, 10% | 0/48 | 0/48 |
+| 5% noise with 10% trimmed from each end | 0/48 | 17/48 |
+| Constant offset, smooth drift or isolated spike | 0/144 | 0/144 |
+| Reversed states | 0/48 | 0/48 |
+| 5% noisy query against a different take | 0/528 | 0/528 |
+
+Of the 528 different-take comparisons, 160 lacked sufficient overlap or
+comparable motion and 368 were evaluated and failed the match rule. A
+non-confirmation is not proof that a pair is distinct. The structured
+perturbations target about 6% RMS error. A crop can remove much of a channel's
+movement, raising relative error even if absolute noise stays unchanged.
+These checks test simulated noise on recorded states, not field sensor
+calibration or end-to-end visual retrieval.
+
+## Embedding throughput
+
+On the M5 Pro with Apple Metal (MPS), each trial embedded the first eight
+episodes at 0.15 Hz across all cameras. The clock covered catalog embedding,
+including decoding, text inference and writes. Ingest, model loading, warmup,
+precision conversion and dedup scoring were outside the timer. Trials within
+each comparison shared a warm SigLIP model and used fresh catalogs and decoder
+caches. The OS file cache was uncontrolled.
+
+| Dataset | Images | Vision calls, default → batched | Per-camera FP32 (s) | Batched FP32 with prefetch (s) |
+| --- | ---: | ---: | --- | --- |
+| [DROID](curation_cpu/droid_100-embedding.json) | 66 | 24 → 6 | 10.21, 10.19 | 10.23, 10.20 |
+| [ALOHA coffee](curation_cpu/aloha_static_coffee-embedding.json) | 128 | 32 → 11 | 20.31, 20.22 | 19.82, 19.81 |
+
+The order was per-camera, batched, batched, per-camera. A 12-image limit
+reduced calls with little effect on elapsed time. All vector keys matched,
+and the largest absolute component difference was below 0.00000072.
+
+A separate experiment kept batching and prefetch enabled and cast only the
+vision tower after one FP32 trial. Both FP16 trials followed the conversion.
+
+| Dataset | FP32 (s) | FP16 (s) | Largest absolute cosine change | Pairs at 0.97 in every trial |
+| --- | ---: | --- | ---: | ---: |
+| [DROID](curation_cpu/droid_100-fp16.json) | 10.32 | 7.14, 6.09 | 0.001218 or less | 0 of 28 |
+| [ALOHA coffee](curation_cpu/aloha_static_coffee-fp16.json) | 20.04 | 12.01, 11.54 | 0.000780 or less | 28 of 28 |
+
+FP16 was faster in these short runs. Neither sample had a mix of accepted
+and rejected pairs at 0.97, so unchanged decisions provide limited evidence
+for borderline cases. The experimental `siglip-so400m-fp16` model uses a
+separate catalog ID. FP32 remains the default. CUDA performance and accuracy
+on larger samples remain unmeasured.
