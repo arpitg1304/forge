@@ -1,0 +1,27 @@
+{
+  "note": "Single AI reviewer, 5 Hz sheets, seconds from clip start. Estimates interpolate between samples. Cabinet rows alternate open and close starting with open per arm, including an edge event in 0. DROID uses explicit move and pause times. Score [0.4,duration-0.4).",
+  "aloha_mobile_cabinet": {
+    "0": [[0.32,5.48,8.38,8.90],[0.32,5.48,8.32,8.87]],
+    "1": [[3.22,5.65,8.62,9.05],[3.22,5.42,8.48,8.98]],
+    "2": [[2.63,4.83,8.02,8.46,10.64],[2.63,4.69,7.99,8.42,10.65]],
+    "3": [[2.48,4.82,6.91,7.27,9.03],[2.50,4.70,6.86,7.42,9.00]],
+    "4": [[2.52,4.69,6.70,6.97,8.80],[2.50,4.70,6.72,7.06,8.80]],
+    "5": [[1.96,4.03,5.76,6.10,7.64,10.90],[1.97,4.12,5.75,6.18,7.62,10.92]],
+    "6": [[2.18,4.66,6.90,7.34,9.00],[2.10,4.62,6.87,7.28,8.95]],
+    "7": [[2.60,5.73,8.54,8.90,11.00],[2.49,5.65,8.42,8.87,10.89]],
+    "8": [[2.80,5.52,8.48,8.92],[2.80,5.48,8.40,8.87]],
+    "9": [[3.35,5.55,7.70,8.10,10.87],[3.34,5.51,7.68,8.09,10.73]]
+  },
+  "droid_100": {
+    "10": {"move":[0.8,2.45],"pause":[1.7,4.9],"note":"Gradual deceleration near stove. Late small adjustments treated as stationary."},
+    "11": {"move":[1.35,5.2],"pause":[3.85,7.4],"note":"Approach then slide along dish rack."},
+    "12": {"move":[1.2,4.25,6.6],"pause":[3.2,5.6],"note":"Counted wrist rotation and lid lift, ignored jaw closure."},
+    "13": {"move":[0.45,3.73,5.25],"pause":[2.25,4.22,6.45],"note":"Dark object near camera limits precision during adjustment."},
+    "14": {"move":[0.85,4.97],"pause":[4.36,6.87],"note":"Fabric occludes wrist late, used exterior for final stop."},
+    "15": {"move":[0.41,2.05,3.85,7.0],"pause":[1.5,3.06,5.4],"note":"Smooth deceleration near shelf, small late changes uncertain."},
+    "16": {"move":[0.35,5.2],"pause":[4.3,6.85],"note":"Tracked tool rather than fingers or object."},
+    "17": {"move":[1.85,5.23,7.4],"pause":[3.6,6.75],"note":"Low contrast plaid, arm visible in exterior."},
+    "18": {"move":[0.65,2.16,3.58,4.77,6.27],"pause":[1.42,3.12,4.25,5.28,6.96],"note":"Small corrections around cloth, uncertain near 5 s."},
+    "19": {"move":[1.15,3.45,6.5],"pause":[2.48,5.35],"note":"Gripper closure within pause excluded."}
+  }
+}
