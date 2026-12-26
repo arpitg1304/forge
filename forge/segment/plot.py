@@ -12,6 +12,9 @@ _MAX_ROWS = 50
 # Phase → color mapping for labeled segments
 PHASE_COLORS: dict[str, str] = {
     "start": "#94a3b8",
+    "visual_motion": "#3b82f6",
+    "visual_pause": "#64748b",
+    "visual_change": "#14b8a6",
     "motion_started": "#3b82f6",
     "pause_started": "#64748b",
     "gripper_opening": "#14b8a6",

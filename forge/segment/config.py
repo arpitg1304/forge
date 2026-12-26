@@ -10,7 +10,12 @@ class SegmentConfig:
     """Configuration for PELT or event-based episode segmentation.
 
     Attributes:
-        method: pelt, motion, gripper or hybrid.
+        method: pelt, motion, gripper, hybrid or video.
+        camera: Explicit camera name for video-only detection.
+        video_feature: Pairwise change metric or image encoder.
+        video_hz: Target video sampling frequency.
+        video_rule: Local change peaks or sustained activity transitions.
+        video_threshold: Minimum score in feature units, or a feature-specific default.
         gripper_dims: Explicit position columns. Motion excludes these dimensions.
         gripper_polarity: One open-high or open-low per column, or empty for raw direction.
         gripper_delta: Minimum sustained excursion in raw position units.
@@ -44,3 +49,8 @@ class SegmentConfig:
     motion_threshold: float = 0.1
     debounce: float = 0.1
     motion_window: float = 0.0
+    camera: str | None = None
+    video_feature: str = "difference"
+    video_hz: float = 5.0
+    video_rule: str = "peaks"
+    video_threshold: float | None = None

@@ -78,8 +78,12 @@ class SegmentAnalyzer:
                 f"Unknown signal '{self.config.signal}'. Choose from {', '.join(_SIGNAL_MAP)}."
             )
         cfg = self.config
-        if cfg.method not in {"pelt", "motion", "gripper", "hybrid"}:
-            raise ValueError("Choose --method pelt, motion, gripper or hybrid.")
+        from forge.segment.video import validate_video
+
+        self._video_encoder = None
+        validate_video(cfg)
+        if cfg.method not in {"pelt", "motion", "gripper", "hybrid", "video"}:
+            raise ValueError("Choose --method pelt, motion, gripper, hybrid or video.")
         if cfg.method in {"gripper", "hybrid"} and not cfg.gripper_dims:
             raise ValueError("Gripper and hybrid methods require --gripper-dims.")
         if cfg.gripper_dims and cfg.method == "pelt":
@@ -141,6 +145,8 @@ class SegmentAnalyzer:
         Timestamps describe frame starts in seconds. Estimate the last frame's
         width from the median step, falling back to FPS for a single sample.
         """
+        if self.config.method == "video":
+            raise ValueError("Video mode requires camera frames. Use segment_episode().")
         signal = np.asarray(signal, dtype=np.float64)
         if signal.ndim != 2 or not signal.shape[1]:
             raise ValueError("Expected a (frames, channels) signal with at least one channel.")
@@ -210,6 +216,11 @@ class SegmentAnalyzer:
                     pen = _resolve_penalty(self.config.penalty, n, dim)
                     cuts = algo.fit(signal).predict(pen=pen)[:-1]
 
+        return self._partition(result, cuts, edges, signal, gripper)
+
+    def _partition(self, result, cuts, edges, signal=None, gripper=None):
+        n = result.num_frames
+        seconds = self.config.min_duration
         boundaries = [0]
         for cut in cuts:
             if self.config.method == "pelt" and seconds is not None and edges is not None:
@@ -248,8 +259,21 @@ class SegmentAnalyzer:
             PhaseLabeler().label_segments(result.segments, signal, gripper)
         return result
 
+    def _get_video_encoder(self, name):
+        from forge.segment.video import load_encoder
+
+        if self._video_encoder is None:
+            self._video_encoder = load_encoder(name)
+        return self._video_encoder
+
     def segment_episode(self, episode) -> EpisodeSegmentation:
         """Read one episode without dropping frames or mixing signal sources."""
+        if self.config.method == "video":
+            from forge.segment.video import segment_camera
+
+            result, cuts, edges = segment_camera(episode, self.config, self._get_video_encoder)
+            return result if result.error else self._partition(result, cuts, edges)
+
         name = self.config.signal
         attr = _SIGNAL_MAP[name]
         values = []
@@ -357,6 +381,30 @@ class SegmentAnalyzer:
             dataset_path=str(path),
             config=dataclasses.asdict(self.config),
         )
+
+        if self.config.method == "video":
+            # Numeric signal and PELT options do not describe the evidence used here.
+            report.config = {
+                key: value
+                for key, value in report.config.items()
+                if key.startswith("video_")
+                or key
+                in {
+                    "method",
+                    "camera",
+                    "debounce",
+                    "min_duration",
+                    "min_frames",
+                    "min_segment_length",
+                    "label_phases",
+                }
+            }
+        else:
+            report.config = {
+                key: value
+                for key, value in report.config.items()
+                if not key.startswith("video_") and key != "camera"
+            }
 
         episodes = islice(reader.read_episodes(resolved), sample or None)
         for i, episode in enumerate(episodes):

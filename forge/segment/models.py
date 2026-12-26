@@ -49,6 +49,7 @@ class EpisodeSegmentation:
     fps: float | None = None
     error: str | None = None
     events: list[SegmentEvent] = field(default_factory=list)
+    video: dict | None = None
 
     def to_dict(self) -> dict:
         return {
@@ -71,6 +72,7 @@ class EpisodeSegmentation:
             "fps": self.fps,
             "error": self.error,
             "events": [asdict(event) for event in self.events],
+            **({"video": self.video} if self.video is not None else {}),
         }
 
 
@@ -176,6 +178,7 @@ class SegmentationReport:
                 fps=ep_data.get("fps"),
                 error=ep_data.get("error"),
                 events=[SegmentEvent(**event) for event in ep_data.get("events", [])],
+                video=ep_data.get("video"),
             )
             report.per_episode.append(ep)
 

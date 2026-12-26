@@ -1,7 +1,7 @@
-"""Episode segmentation via PELT, motion and gripper events.
+"""Episode segmentation via PELT, motion, gripper or visual events.
 
-Detects phase transitions in proprioception signals to split episodes
-into meaningful segments (sub-skills, regime changes).
+Detects observable transitions in numeric signals or a camera stream.
+Intervals keep their original episode frame coordinates.
 
 Usage::
 

@@ -1,6 +1,6 @@
 # Forge Segment
 
-Split episodes into contiguous intervals using PELT changepoints or sustained changes in measured motion and gripper position. All methods run locally on CPU and read no video frames.
+Split episodes into contiguous intervals using statistical changepoints, measured motion, gripper events or changes in a camera stream. Only `--method video` decodes images. All methods preserve the original episode frame coordinates.
 
 ## Usage
 
@@ -28,6 +28,37 @@ forge segment ./my_dataset --no-normalize
 # Use AIC penalty instead of BIC
 forge segment ./my_dataset --penalty aic --min-segment-length 15
 ```
+
+### Find boundaries from video
+
+Choose a camera by its exact name. Visual detection works without joint positions or actions. Sampling defaults to 5 Hz. The first example requires only decoded frames and NumPy. Optical flow needs the video extra. The embedding methods need the embed extra and fetch their pinned model on first use.
+
+```bash
+forge segment ./aloha_mobile_cabinet --method video --camera cam_left_wrist \
+  --video-feature difference --video-rule peaks --min-duration 0.2 --label --export visual.json
+
+forge segment ./droid_100 --method video --camera wrist_image_left \
+  --video-feature flow --video-rule transitions --debounce 0.2 --min-duration 0.2
+
+forge segment ./droid_100 --method video --camera wrist_image_left \
+  --video-feature dinov2-small --video-rule transitions --debounce 0.2 \
+  --video-hz 5 --min-duration 0.2 --export embeddings.json
+```
+
+| Feature | Change between sampled frames | Starting threshold |
+|---|---|---:|
+| `difference` | Mean absolute luma change, 0–255 | 5 |
+| `flow` | Mean dense flow magnitude in downscaled pixels | 1 |
+| `residual` | Mean residual flow after a global affine fit, in downscaled pixels | 0.5 |
+| `dinov2-small`, `dinov2-base`, `dinov2-large`, `siglip-so400m` | Cosine distance between adjacent normalized image embeddings | 0.05 |
+
+Tune `--video-threshold` for the camera, sampling rate and target. The starting values are generic. The [video study](../../bench/segmentation/video.md) calibrates separate thresholds for each camera group. Pixel and flow features share [quality](../quality/video/README.md) primitives and use a longest side of 160 pixels or less. Flow here measures displacement per sampled pair. The quality report also measures speed and integrity.
+
+- `peaks` marks a local maximum above or at threshold as `visual_change`. It uses the nearest source frame to the pair midpoint and waits for the next pair to confirm the peak. First and last pairs cannot be peaks. This rule needs four sampled frames.
+- `transitions` emits `visual_motion` or `visual_pause` when change stays on a different side of the threshold for `--debounce` seconds. The first sustained state sets the baseline. A transition uses the first frame of the changed pair. This rule needs at least three sampled frames.
+- The exported `per_episode[].video` holds `sample_frames`, `sample_seconds`, `pair_scores`, the actual threshold and optional model ID. Score `i` compares samples `i` and `i+1`. Each event records its own source frame, confirmation frame and whether the minimum-length filter kept the cut. Units for `--min-segment-length` are original frames. For comparisons across cameras use `--min-duration`.
+- Sampling takes the first observation at or after each tick, at most once per source frame. Complete increasing timestamps take precedence over FPS. The command skips episodes with unusable clocks, large gaps, or missing, black, corrupt or differently sized sampled images. Run `forge quality --video` for a separate camera integrity check. Unsampled image faults can still be missed.
+- Camera movement, lighting and occlusions can trigger a cut. The labels describe visible change only. For measured motion and explicit gripper direction, use the event methods below.
 
 ### Review motion and gripper events
 

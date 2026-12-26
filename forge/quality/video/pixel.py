@@ -16,6 +16,7 @@ from numpy.typing import NDArray
 
 # Rec. 601 luma weights — matches the yuv420p path used by the video encoder.
 _LUMA = np.array([0.299, 0.587, 0.114], dtype=np.float64)
+BLACK_FRACTION = 0.999
 
 
 def _to_float_image(img: NDArray) -> NDArray:

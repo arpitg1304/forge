@@ -1,5 +1,7 @@
 # Evaluating segmentation
 
+For the follow-up comparison of camera features and embedding sizes, see [video segmentation](video.md).
+
 We measure three different things. A **cut** splits the episode. A **typed event** records a sustained change with direction and, for grippers, a particular arm. A **review cursor** chooses where to open the video. None of these establishes grasp success or skill completion.
 
 The [protocol](protocol.md) and [first video estimates](visual.json) were recorded before scoring. The [cursor experiment](followup.md) used [ten additional clips](followup.json). These are internal development studies. One AI reviewer estimated landmarks from paired 5 Hz camera sheets without sensor traces or prediction overlays. No human consensus labels are available.

@@ -3213,7 +3213,17 @@ def segment_cmd(
         "--signal",
         help="Signal to segment: observation.state, qpos, action, joint_positions, joint_velocities",
     ),
-    method: str = typer.Option("pelt", "--method", help="pelt, motion, gripper or hybrid"),
+    method: str = typer.Option("pelt", "--method", help="pelt, motion, gripper, hybrid or video"),
+    camera: str | None = typer.Option(None, "--camera", help="Camera name for video segmentation"),
+    video_feature: str = typer.Option(
+        "difference", "--video-feature",
+        help="difference, flow, residual, dinov2-small/base/large or siglip-so400m",
+    ),
+    video_hz: float = typer.Option(5.0, "--video-hz", help="Target camera samples per second"),
+    video_rule: str = typer.Option("peaks", "--video-rule", help="peaks or transitions"),
+    video_threshold: float | None = typer.Option(
+        None, "--video-threshold", help="Minimum change in the chosen feature's units"
+    ),
     gripper_dims: str | None = typer.Option(
         None, "--gripper-dims", help="Gripper columns in the selected position signal, e.g. 6,13"
     ),
@@ -3243,14 +3253,15 @@ def segment_cmd(
     label: bool = typer.Option(False, "--label/--no-label", help="Label PELT phases or the event at each segment start"),
     format: str | None = typer.Option(None, "--format", "-f", help="Format hint (auto-detected if omitted)"),
 ) -> None:
-    """Detect PELT changepoints or sustained motion and gripper events.
+    """Detect changepoints, motion and gripper events, or changes in a camera stream.
 
-    Event methods use measured positions in raw units and require a time source.
+    Motion and gripper methods use measured positions. Video mode uses a named camera.
 
     Examples:
         forge segment ./dataset
         forge segment ./dataset --signal action --penalty 5.0
         forge segment ./dataset --method hybrid --gripper-dims 6,13 --label
+        forge segment ./dataset --method video --camera wrist --video-feature flow
         forge segment ./dataset --export segments.json --plot timeline.png
         forge segment hf://lerobot/aloha_sim_cube --sample 20
     """
@@ -3271,6 +3282,11 @@ def segment_cmd(
     polarity = tuple(x.strip() for x in gripper_polarity.split(",")) if gripper_polarity is not None else ()
     config = SegmentConfig(
         method=method,
+        camera=camera,
+        video_feature=video_feature,
+        video_hz=video_hz,
+        video_rule=video_rule,
+        video_threshold=video_threshold,
         gripper_dims=dims,
         gripper_polarity=polarity,
         gripper_delta=gripper_delta,
@@ -3306,7 +3322,8 @@ def segment_cmd(
         raise typer.Exit(1)
 
     console.print(f"[cyan]Segmentation:[/cyan] {path}")
-    console.print(f"[dim]Format: {format_name} | Signal: {signal} | Method: {method}[/dim]")
+    source = f"{camera}/{video_feature}" if method == "video" else signal
+    console.print(f"[dim]Format: {format_name} | Signal: {source} | Method: {method}[/dim]")
     if method == "pelt":
         console.print(f"[dim]Penalty: {penalty} | Cost: {cost_model}[/dim]")
     console.print()

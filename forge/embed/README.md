@@ -18,6 +18,10 @@ forge search "picks up the red cup" -c ./forge-catalog # text → nearest episod
 forge search --like <episode_id>    -c ./forge-catalog # image → similar episodes
 ```
 
+## Image-only DINOv2 models
+
+The registry also provides `dinov2-small` (384 dimensions), `dinov2-base` (768) and `dinov2-large` (1,024). Each uses a pinned checkpoint, native preprocessing and the L2-normalized final CLS vector. These models support image comparison. Use SigLIP for text queries. The [video segmentation mode](../segment/README.md#find-boundaries-from-video) keeps individual frame vectors through temporal comparison, without pooling them into a single episode vector.
+
 ## Model: SigLIP (shared image–text space)
 
 Default: `google/siglip-so400m-patch14-384` (D=1152), registered as

@@ -50,6 +50,9 @@ frame indices and unknown seconds.
 
 ## Pixel and motion evidence
 
+[Video segmentation](../../segment/README.md#find-boundaries-from-video) reuses the luma difference and flow functions to propose review boundaries. A quality warning and a segmentation proposal answer different questions. A camera failure can look like an abrupt change.
+
+
 Blur, exposure, near-identical images, cut candidates, missing references, decode
 failures, invalid pixels, resolution changes, invalid timestamps, and time gaps
 produce camera-scoped events. Frame indices are zero-based; `end_frame` is
