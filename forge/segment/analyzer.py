@@ -1,4 +1,4 @@
-"""Segment analyzer — runs PELT changepoint detection on episode signals."""
+"""Segment episodes using PELT or measured motion and gripper transitions."""
 
 from __future__ import annotations
 
@@ -59,7 +59,7 @@ def _resolve_penalty(penalty_str: str, n_samples: int, n_features: int) -> float
 
 
 class SegmentAnalyzer:
-    """Runs PELT changepoint detection on episode proprioception signals.
+    """Detects changepoints and events in episode proprioception signals.
 
     Usage::
 
@@ -77,6 +77,36 @@ class SegmentAnalyzer:
             raise ValueError(
                 f"Unknown signal '{self.config.signal}'. Choose from {', '.join(_SIGNAL_MAP)}."
             )
+        cfg = self.config
+        if cfg.method not in {"pelt", "motion", "gripper", "hybrid"}:
+            raise ValueError("Choose --method pelt, motion, gripper or hybrid.")
+        if cfg.method in {"gripper", "hybrid"} and not cfg.gripper_dims:
+            raise ValueError("Gripper and hybrid methods require --gripper-dims.")
+        if cfg.gripper_dims and cfg.method == "pelt":
+            raise ValueError("Use --method gripper, motion or hybrid with --gripper-dims.")
+        if len(set(cfg.gripper_dims)) != len(cfg.gripper_dims):
+            raise ValueError("Duplicate --gripper-dims.")
+        if cfg.gripper_polarity and (
+            cfg.method not in {"gripper", "hybrid"}
+            or len(cfg.gripper_polarity) != len(cfg.gripper_dims)
+            or not set(cfg.gripper_polarity) <= {"open-high", "open-low"}
+        ):
+            raise ValueError(
+                "Supply one open-high or open-low polarity per gripper in gripper or hybrid mode."
+            )
+        if cfg.method != "pelt" and cfg.signal not in (
+            "state",
+            "observation.state",
+            "qpos",
+            "joint_positions",
+        ):
+            raise ValueError(
+                "Event methods require measured positions. Select state or joint_positions."
+            )
+        for name in ("motion_threshold", "gripper_delta", "debounce"):
+            value = getattr(cfg, name)
+            if not math.isfinite(value) or value <= 0:
+                raise ValueError(f"{name} must be finite and positive.")
         if self.config.cost_model not in {"l2", "rbf", "l1", "normal", "ar"}:
             raise ValueError("Unknown cost model. Choose l2, rbf, l1, normal or ar.")
         if self.config.min_segment_length < 1 or self.config.min_frames < 1:
@@ -140,7 +170,7 @@ class SegmentAnalyzer:
 
         minimum = self.config.min_segment_length
         seconds = self.config.min_duration
-        if seconds is not None:
+        if seconds is not None and self.config.method == "pelt":
             if edges is None:
                 result.error = "Minimum duration needs timestamps or FPS"
                 return result
@@ -148,22 +178,37 @@ class SegmentAnalyzer:
             # jittered clocks use a lower bound, then verify elapsed time below.
             minimum = max(1, math.ceil(seconds / np.max(np.diff(edges)) - 1e-6))
 
-        if self.config.cost_model == "ar" and dim != 1:
-            result.error = "The ar model requires a single signal channel"
-            return result
-        if self.config.normalize:
-            signal = (signal - signal.mean(axis=0)) / (signal.std(axis=0) + 1e-8)
+        if self.config.method != "pelt":
+            from forge.segment.events import detect_events, event_cuts
 
-        cuts = []
-        if n >= max(self.config.min_frames, 2 * minimum) and np.any(signal != signal[0]):
-            algo = _ensure_ruptures().Pelt(model=self.config.cost_model, min_size=minimum, jump=1)
-            if n >= 2 * algo.min_size:
-                pen = _resolve_penalty(self.config.penalty, n, dim)
-                cuts = algo.fit(signal).predict(pen=pen)[:-1]
+            if edges is None:
+                result.error = "Event detection needs timestamps or FPS"
+                return result
+            try:
+                result.events = detect_events(signal, edges[:-1], self.config)
+            except ValueError as exc:
+                result.error = str(exc)
+                return result
+            cuts = event_cuts(result.events, edges, self.config)
+        else:
+            if self.config.cost_model == "ar" and dim != 1:
+                result.error = "The ar model requires a single signal channel"
+                return result
+            if self.config.normalize:
+                signal = (signal - signal.mean(axis=0)) / (signal.std(axis=0) + 1e-8)
+
+            cuts = []
+            if n >= max(self.config.min_frames, 2 * minimum) and np.any(signal != signal[0]):
+                algo = _ensure_ruptures().Pelt(
+                    model=self.config.cost_model, min_size=minimum, jump=1
+                )
+                if n >= 2 * algo.min_size:
+                    pen = _resolve_penalty(self.config.penalty, n, dim)
+                    cuts = algo.fit(signal).predict(pen=pen)[:-1]
 
         boundaries = [0]
         for cut in cuts:
-            if seconds is not None and edges is not None:
+            if self.config.method == "pelt" and seconds is not None and edges is not None:
                 elapsed = edges[cut] - edges[boundaries[-1]]
                 remaining = edges[-1] - edges[cut]
                 if min(elapsed, remaining) + 1e-6 < seconds:
@@ -182,7 +227,14 @@ class SegmentAnalyzer:
                 )
             )
         result.num_segments = len(result.segments)
-        if self.config.label_phases:
+        if self.config.label_phases and self.config.method != "pelt":
+            labels = {}
+            for event in result.events:
+                if event.used_as_cut:
+                    labels.setdefault(event.frame, []).append(event.kind)
+            for segment in result.segments:
+                segment.label = "+".join(dict.fromkeys(labels.get(segment.start, ["start"])))
+        elif self.config.label_phases:
             from forge.segment.labeler import PhaseLabeler
 
             if gripper is not None:
@@ -208,7 +260,7 @@ class SegmentAnalyzer:
             if attr == "state":
                 joints.append(frame.joint_positions)
             timestamps.append(frame.timestamp)
-            if self.config.label_phases:
+            if self.config.label_phases and self.config.method == "pelt":
                 gripper_states.append(frame.gripper_state)
                 gripper_actions.append(frame.action_gripper)
 
@@ -229,6 +281,8 @@ class SegmentAnalyzer:
             and all(v is None for v in values)
             and any(v is not None for v in joints)
         ):
+            if self.config.gripper_dims:
+                return skipped("Cannot apply explicit state columns to joint_positions fallback")
             name, values = "joint_positions", joints
         for i, value in enumerate(values):
             if value is None:

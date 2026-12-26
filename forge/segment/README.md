@@ -1,6 +1,6 @@
 # Forge Segment
 
-Episode segmentation via PELT changepoint detection on proprioception signals. Splits episodes into contiguous phases (sub-skills, regime changes, idle periods) without video or image processing.
+Split episodes into contiguous intervals using PELT changepoints or sustained changes in measured motion and gripper position. All methods run locally on CPU and read no video frames.
 
 ## Usage
 
@@ -29,14 +29,42 @@ forge segment ./my_dataset --no-normalize
 forge segment ./my_dataset --penalty aic --min-segment-length 15
 ```
 
-### Compare with the viewer
+### Review motion and gripper events
+
+For ALOHA Static Coffee, state columns 6 and 13 correspond to the left and right grippers. Larger readings indicate wider opening on both arms. Check your own schema and camera views before reusing this mapping.
+
+```bash
+forge segment ./aloha_static_coffee --method hybrid --gripper-dims 6,13 \
+  --gripper-polarity open-high,open-high --min-duration 0.2 \
+  --label --export events.json --plot timeline.png
+
+forge segment ./droid_100 --method motion --motion-threshold 0.1 --debounce 0.1
+```
+
+| Method | Evidence for a cut |
+|---|---|
+| `pelt` (default) | A statistical change in the selected signal |
+| `motion` | Sustained motion or a pause, measured by root mean square speed over non-gripper columns |
+| `gripper` | A sustained excursion from a recent low or high on a mapped column |
+| `hybrid` | Both kinds of event, with priority for gripper cuts when intervals would be too short |
+
+Event methods use raw position samples from `observation.state`, `state`, `qpos` or `joint_positions`. They require timestamps or FPS and skip recordings with timestamp gaps over three times the median step. PELT cost, penalty and normalization settings apply only to `pelt`.
+
+- **Mapping.** Pass zero-based `--gripper-dims` in the selected position signal, with negative indices counting from the end. Gripper and hybrid modes require explicit columns. Motion mode excludes any mapped columns. There is no automatic mapping from action commands or the last state dimension.
+- **Direction.** Omit polarity for neutral `gripper_rising` and `gripper_falling` events. Supply one `open-high` or `open-low` per column for `gripper_opening` and `gripper_closing`. Closing alone cannot confirm a successful grasp.
+- **Sensitivity.** The defaults are `--gripper-delta 0.15` in raw units and `--motion-threshold 0.1` in raw units per second. Use comparable units for motion channels. Tune both thresholds for your robot. A gripper can reverse direction without reaching a fully open or closed position.
+- **Timing.** `--debounce 0.1` requires 100 ms of sustained evidence. Both the gripper reference and the excursion must persist. Motion uses position differences divided by elapsed time and timestamps each interval at its first frame. The first sustained motion state establishes the baseline. Minimum segment length is applied separately.
+
+Inspect `per_episode[].events` in the exported report. Each event records the threshold crossing (`frame`, `time_seconds` relative to episode start), the later `confirmed_frame`, contributing `channels`, measured `value`, and `threshold`. Gripper events also include `baseline` and `baseline_frame`. Simultaneous arms keep separate records at a shared cut. Events suppressed by minimum length remain visible with `used_as_cut: false`. The summary counts all events. With `--label`, interval names describe the event at the start of the interval, without inferring what skill followed.
+
+### Compare PELT with the viewer
 
 ```bash
 forge segment ./my_dataset --label --export segments.json
 forge visualize ./my_dataset --backend web --segment
 ```
 
-The CLI, Python API and both viewer overlays now default to L2 for consistent boundaries and faster CPU review. Use `--cost-model rbf` or `SegmentAnalyzer(cost_model="rbf")` to select the earlier CLI detector. The cost model can change the number of cuts substantially. Validate it against your own demonstrations.
+Viewer overlays use PELT. The CLI, Python API and both viewer overlays now default to L2 for consistent boundaries and faster CPU review. Use `--cost-model rbf` or `SegmentAnalyzer(cost_model="rbf")` to select the earlier CLI detector. The cost model can change the number of cuts substantially. Validate it against your own demonstrations.
 
 The viewers enable phase labels automatically. `--label` applies the same heuristics in the CLI. A gripper closing can suggest a grasp but cannot establish that the robot picked anything up. Without a complete gripper state or command stream, labels describe motion only.
 
@@ -190,5 +218,5 @@ forge/segment/
 
 ## Dependencies
 
-- **Required**: `ruptures>=1.1.0` — install with `pip install forge-robotics[segment]`
+- **Required for PELT**: `ruptures>=1.1.0` — install with `pip install forge-robotics[segment]`
 - **Optional for `--plot`**: `matplotlib>=3.7.0` — install with `pip install forge-robotics[visualize]`

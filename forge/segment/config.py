@@ -1,4 +1,4 @@
-"""Configuration for PELT changepoint segmentation."""
+"""Configuration for episode segmentation."""
 
 from __future__ import annotations
 
@@ -7,9 +7,15 @@ from dataclasses import dataclass
 
 @dataclass
 class SegmentConfig:
-    """Configuration for episode segmentation via PELT changepoint detection.
+    """Configuration for PELT or event-based episode segmentation.
 
     Attributes:
+        method: pelt, motion, gripper or hybrid.
+        gripper_dims: Explicit position columns. Motion excludes these dimensions.
+        gripper_polarity: One open-high or open-low per column, or empty for raw direction.
+        gripper_delta: Minimum sustained excursion in raw position units.
+        motion_threshold: RMS speed threshold in raw position units per second.
+        debounce: Minimum observation time for a transition, in seconds.
         signal: Which proprioception signal to segment on.
             Supported: "observation.state", "qpos", "joint_positions",
             "joint_velocities", "action".
@@ -30,3 +36,9 @@ class SegmentConfig:
     min_frames: int = 5
     label_phases: bool = False
     min_duration: float | None = None
+    method: str = "pelt"
+    gripper_dims: tuple[int, ...] = ()
+    gripper_polarity: tuple[str, ...] = ()
+    gripper_delta: float = 0.15
+    motion_threshold: float = 0.1
+    debounce: float = 0.1

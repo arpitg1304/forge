@@ -3213,6 +3213,18 @@ def segment_cmd(
         "--signal",
         help="Signal to segment: observation.state, qpos, action, joint_positions, joint_velocities",
     ),
+    method: str = typer.Option("pelt", "--method", help="pelt, motion, gripper or hybrid"),
+    gripper_dims: str | None = typer.Option(
+        None, "--gripper-dims", help="Gripper columns in the selected position signal, e.g. 6,13"
+    ),
+    gripper_polarity: str | None = typer.Option(
+        None, "--gripper-polarity", help="Per column: open-high or open-low, comma separated"
+    ),
+    gripper_delta: float = typer.Option(0.15, "--gripper-delta", help="Minimum raw gripper excursion"),
+    motion_threshold: float = typer.Option(
+        0.1, "--motion-threshold", help="RMS joint speed threshold in signal units per second"
+    ),
+    debounce: float = typer.Option(0.1, "--debounce", help="Seconds of evidence required for events"),
     penalty: str = typer.Option("bic", "--penalty", "-p", help="PELT penalty: 'bic', 'aic', or numeric"),
     cost_model: str = typer.Option("l2", "--cost-model", help="PELT cost model: rbf, l2, l1, normal, ar"),
     min_segment_length: int | None = typer.Option(
@@ -3225,17 +3237,17 @@ def segment_cmd(
     sample: int = typer.Option(0, "--sample", "-s", min=0, help="Segment N episodes (0 = all)"),
     export: Path | None = typer.Option(None, "--export", "-e", help="Export segmentation report to JSON"),
     plot: Path | None = typer.Option(None, "--plot", help="Generate timeline visualization PNG"),
-    label: bool = typer.Option(False, "--label/--no-label", help="Apply semantic phase labels to segments"),
+    label: bool = typer.Option(False, "--label/--no-label", help="Label PELT phases or the event at each segment start"),
     format: str | None = typer.Option(None, "--format", "-f", help="Format hint (auto-detected if omitted)"),
 ) -> None:
-    """Detect phase transitions in episode signals via PELT changepoint detection.
+    """Detect PELT changepoints or sustained motion and gripper events.
 
-    Segments episodes into contiguous phases by running PELT on a proprioception
-    signal (observation.state by default). Outputs per-episode changepoints.
+    Event methods use measured positions in raw units and require a time source.
 
     Examples:
         forge segment ./dataset
         forge segment ./dataset --signal action --penalty 5.0
+        forge segment ./dataset --method hybrid --gripper-dims 6,13 --label
         forge segment ./dataset --export segments.json --plot timeline.png
         forge segment hf://lerobot/aloha_sim_cube --sample 20
     """
@@ -3249,7 +3261,18 @@ def segment_cmd(
     if min_duration is not None and min_segment_length is not None:
         raise typer.BadParameter("Choose either --min-duration or --min-segment-length.")
 
+    try:
+        dims = tuple(int(x.strip()) for x in gripper_dims.split(",")) if gripper_dims is not None else ()
+    except ValueError as exc:
+        raise typer.BadParameter("Expected integer columns, e.g. 6,13", param_hint="--gripper-dims") from exc
+    polarity = tuple(x.strip() for x in gripper_polarity.split(",")) if gripper_polarity is not None else ()
     config = SegmentConfig(
+        method=method,
+        gripper_dims=dims,
+        gripper_polarity=polarity,
+        gripper_delta=gripper_delta,
+        motion_threshold=motion_threshold,
+        debounce=debounce,
         signal=signal,
         penalty=penalty,
         cost_model=cost_model,
@@ -3279,7 +3302,9 @@ def segment_cmd(
         raise typer.Exit(1)
 
     console.print(f"[cyan]Segmentation:[/cyan] {path}")
-    console.print(f"[dim]Format: {format_name} | Signal: {signal} | Penalty: {penalty} | Cost: {cost_model}[/dim]")
+    console.print(f"[dim]Format: {format_name} | Signal: {signal} | Method: {method}[/dim]")
+    if method == "pelt":
+        console.print(f"[dim]Penalty: {penalty} | Cost: {cost_model}[/dim]")
     console.print()
 
     try:
@@ -3362,6 +3387,8 @@ def segment_cmd(
             f"Range: {summary.get('min_segments', '?')} — {summary.get('max_segments', '?')}",
             f"Total changepoints: {summary.get('total_changepoints', '?')}",
         ]
+        if summary.get("event_counts"):
+            lines.append("Events: " + ", ".join(f"{k} {v}" for k, v in summary["event_counts"].items()))
         panel = Panel(
             "\n".join(lines),
             title="Summary",

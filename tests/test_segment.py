@@ -243,3 +243,140 @@ def test_rerun_logs_at_segment_starts_with_episode_offset():
     overlay = segment_overlay(ep)
     assert log_episode(Recorder(), ep, segments=overlay, frame_offset=100) == 40
     assert events == [(100, "grasping"), (120, overlay[1]["label"])]
+
+
+def test_simultaneous_arms_and_repeated_transitions():
+    trace = np.repeat([0.0, 0.6, 0.25, 0.6, 0.0], 20)
+    signal = np.column_stack([trace, np.zeros_like(trace), trace])
+    analyzer = SegmentAnalyzer(
+        method="hybrid",
+        gripper_dims=(0, -1),
+        gripper_polarity=("open-high", "open-low"),
+        label_phases=True,
+        debounce=0.1,
+    )
+    result = analyzer.segment_episode_arrays("two arms", signal, fps=50)
+    assert result.changepoints == [20, 40, 60, 80]
+    assert [e.channels for e in result.events] == [[0], [2]] * 4
+    assert [e.kind for e in result.events] == [
+        "gripper_opening",
+        "gripper_closing",
+        "gripper_closing",
+        "gripper_opening",
+    ] * 2
+    assert all(e.used_as_cut and e.confirmed_frame == e.frame + 5 for e in result.events)
+    assert result.events[0].value == 0.6 and result.events[0].baseline == 0
+    assert result.events[0].time_seconds == 0.4
+    assert result.segments[1].label == "gripper_opening+gripper_closing"
+
+
+def test_gripper_rejects_spikes_and_unconfirmed_tail():
+    signal = np.random.default_rng(13).normal(0, 0.01, (120, 1))
+    signal[[0, 16, 25, 75, 99], 0] += 1
+    signal[60:, 0] += 0.4
+    signal[-3:, 0] -= 0.6
+    result = SegmentAnalyzer(method="gripper", gripper_dims=(0,)).segment_episode_arrays(
+        "noisy", signal, fps=50
+    )
+    assert [(e.kind, e.frame) for e in result.events] == [("gripper_rising", 60)]
+    assert result.events[0].baseline_frame < 60
+    assert result.changepoints == [60]
+
+
+@pytest.mark.parametrize("fps", [5, 15, 50])
+def test_motion_events_use_seconds_and_exclude_grippers(fps):
+    t = np.arange(4 * fps) / fps
+    signal = np.column_stack([np.clip(t - 1, 0, 1), np.sin(t * 5)])
+    result = SegmentAnalyzer(
+        method="motion", gripper_dims=(1,), min_duration=0.25, motion_threshold=0.8, debounce=0.2
+    ).segment_episode_arrays("pause", signal, timestamps=t + 30)
+    assert result.changepoints == [fps, 2 * fps]
+    assert [(e.kind, e.time_seconds) for e in result.events] == [
+        ("motion_started", 1),
+        ("pause_started", 2),
+    ]
+    assert result.events[0].value == pytest.approx(1)
+    assert result.events[1].value == 0
+    assert all(e.channels == [0] for e in result.events)
+
+
+def test_hybrid_prioritizes_gripper_but_keeps_suppressed_evidence():
+    signal = np.zeros((100, 2))
+    signal[:, 0] = np.clip(np.arange(100) - 28, 0, 32)
+    signal[30:, 1] = 0.5
+    signal[39:, 1] = 0
+    result = SegmentAnalyzer(
+        method="hybrid", gripper_dims=(1,), min_duration=0.25
+    ).segment_episode_arrays("close", signal, fps=50)
+    assert result.changepoints == [30, 60]
+    assert [(e.frame, e.used_as_cut) for e in result.events] == [
+        (28, False),
+        (30, True),
+        (39, False),
+        (60, True),
+    ]
+
+
+def test_events_require_clock_and_valid_dimensions():
+    analyzer = SegmentAnalyzer(method="gripper", gripper_dims=(1,))
+    x = np.zeros((40, 2))
+    assert analyzer.segment_episode_arrays("no clock", x).error
+    assert analyzer.segment_episode_arrays("wrong schema", x[:, :1], fps=20).error
+    t = np.arange(40, dtype=float)
+    t[20:] += 10
+    assert "gap" in analyzer.segment_episode_arrays("gap", x, timestamps=t).error
+    duplicate = SegmentAnalyzer(method="gripper", gripper_dims=(1, -1))
+    assert "duplicate" in duplicate.segment_episode_arrays("alias", x, fps=10).error
+    ep = episode()
+    for frame in ep.frames():
+        frame.joint_positions, frame.state = np.zeros(2), None
+    assert "fallback" in analyzer.segment_episode(ep).error
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["--method", "unknown"],
+        ["--method", "gripper"],
+        ["--method", "hybrid"],
+        ["--method", "motion", "--signal", "action"],
+        ["--gripper-dims", "1"],
+        ["--method", "gripper", "--gripper-dims", "x"],
+        ["--method", "gripper", "--gripper-dims", "0,1", "--gripper-polarity", "open-low"],
+        ["--method", "gripper", "--gripper-dims", "1", "--gripper-polarity", "guess"],
+        ["--motion-threshold", "nan"],
+        ["--gripper-delta", "0"],
+        ["--debounce", "-1"],
+    ],
+)
+def test_cli_rejects_invalid_event_options(args, tmp_path):
+    result = CliRunner().invoke(app, ["segment", str(tmp_path), "--json", *args])
+    assert result.exit_code == 2 and json.loads(result.stdout)["error"]
+
+
+def test_cli_event_export(tmp_path, monkeypatch):
+    fake_reader(monkeypatch, [episode()])
+    path = tmp_path / "events.json"
+    result = CliRunner().invoke(
+        app,
+        [
+            "segment",
+            str(tmp_path),
+            "--method",
+            "gripper",
+            "--gripper-dims",
+            "0",
+            "--gripper-polarity",
+            "open-low",
+            "--export",
+            str(path),
+            "--label",
+            "--json",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    report = SegmentationReport.from_json(path)
+    assert report.to_dict() == json.loads(result.stdout)["data"]
+    assert report.summary["event_counts"] == {"gripper_closing": 1}
+    assert report.per_episode[0].events[0].frame == 20
+    assert report.per_episode[0].segments[1].label == "gripper_closing"
