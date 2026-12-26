@@ -3224,6 +3224,9 @@ def segment_cmd(
     motion_threshold: float = typer.Option(
         0.1, "--motion-threshold", help="RMS joint speed threshold in signal units per second"
     ),
+    motion_window: float = typer.Option(
+        0.0, "--motion-window", help="Centered speed measurement span in seconds (0 uses adjacent frames)"
+    ),
     debounce: float = typer.Option(0.1, "--debounce", help="Seconds of evidence required for events"),
     penalty: str = typer.Option("bic", "--penalty", "-p", help="PELT penalty: 'bic', 'aic', or numeric"),
     cost_model: str = typer.Option("l2", "--cost-model", help="PELT cost model: rbf, l2, l1, normal, ar"),
@@ -3272,6 +3275,7 @@ def segment_cmd(
         gripper_polarity=polarity,
         gripper_delta=gripper_delta,
         motion_threshold=motion_threshold,
+        motion_window=motion_window,
         debounce=debounce,
         signal=signal,
         penalty=penalty,

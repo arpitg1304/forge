@@ -15,6 +15,7 @@ class SegmentConfig:
         gripper_polarity: One open-high or open-low per column, or empty for raw direction.
         gripper_delta: Minimum sustained excursion in raw position units.
         motion_threshold: RMS speed threshold in raw position units per second.
+        motion_window: Approximate centered speed measurement span in seconds.
         debounce: Minimum observation time for a transition, in seconds.
         signal: Which proprioception signal to segment on.
             Supported: "observation.state", "qpos", "joint_positions",
@@ -42,3 +43,4 @@ class SegmentConfig:
     gripper_delta: float = 0.15
     motion_threshold: float = 0.1
     debounce: float = 0.1
+    motion_window: float = 0.0

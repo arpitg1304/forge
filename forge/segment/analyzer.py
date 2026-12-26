@@ -103,6 +103,10 @@ class SegmentAnalyzer:
             raise ValueError(
                 "Event methods require measured positions. Select state or joint_positions."
             )
+        if not math.isfinite(cfg.motion_window) or cfg.motion_window < 0:
+            raise ValueError("motion_window must be finite and non-negative.")
+        if cfg.motion_window and cfg.method not in ("motion", "hybrid"):
+            raise ValueError("--motion-window requires motion or hybrid mode.")
         for name in ("motion_threshold", "gripper_delta", "debounce"):
             value = getattr(cfg, name)
             if not math.isfinite(value) or value <= 0:

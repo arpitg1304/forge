@@ -52,9 +52,27 @@ def _gripper_events(values, times, ends, channel, polarity, delta):
         )
 
 
+def motion_speed(positions, times, window):
+    """Return interval RMS speeds and the extra frames needed on either side."""
+    steps = np.diff(times)
+    radius = 0
+    if window:
+        # Odd span centered on each interval. Measure elapsed time directly,
+        # including at the two ends where the support must be truncated.
+        half_steps = window / (2 * float(np.median(steps)))
+        radius = int(min(len(steps), half_steps + 1e-6))
+    if radius:
+        i = np.arange(len(steps))
+        left = np.maximum(0, i - radius)
+        right = np.minimum(len(steps), i + 1 + radius)
+        velocity = (positions[right] - positions[left]) / (times[right] - times[left])[:, None]
+    else:
+        velocity = np.diff(positions, axis=0) / steps[:, None]
+    return np.sqrt(np.mean(velocity**2, axis=1)), radius
+
+
 def _motion_events(signal, times, channels, config):
-    velocity = np.diff(signal[:, channels], axis=0) / np.diff(times)[:, None]
-    speed = np.sqrt(np.mean(velocity**2, axis=1))
+    speed, radius = motion_speed(signal[:, channels], times, config.motion_window)
     moving = speed >= config.motion_threshold
     # A speed sample at i covers the interval from frame i to i+1.
     state = None
@@ -69,7 +87,7 @@ def _motion_events(signal, times, channels, config):
             yield SegmentEvent(
                 kind="motion_started" if active else "pause_started",
                 frame=int(start),
-                confirmed_frame=int(confirmed),
+                confirmed_frame=min(len(times) - 1, int(confirmed) + radius),
                 time_seconds=float(times[start]),
                 channels=channels,
                 value=float(speed[start]),

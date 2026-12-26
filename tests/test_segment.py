@@ -345,6 +345,9 @@ def test_events_require_clock_and_valid_dimensions():
         ["--method", "gripper", "--gripper-dims", "0,1", "--gripper-polarity", "open-low"],
         ["--method", "gripper", "--gripper-dims", "1", "--gripper-polarity", "guess"],
         ["--motion-threshold", "nan"],
+        ["--method", "motion", "--motion-window", "inf"],
+        ["--method", "motion", "--motion-window", "-0.1"],
+        ["--motion-window", "0.2"],
         ["--gripper-delta", "0"],
         ["--debounce", "-1"],
     ],
@@ -380,3 +383,14 @@ def test_cli_event_export(tmp_path, monkeypatch):
     assert report.summary["event_counts"] == {"gripper_closing": 1}
     assert report.per_episode[0].events[0].frame == 20
     assert report.per_episode[0].segments[1].label == "gripper_closing"
+
+
+def test_cli_motion_window_round_trip(tmp_path, monkeypatch):
+    fake_reader(monkeypatch, [episode()])
+    args = ["segment", str(tmp_path), "--method", "motion", "--motion-window", "0.2", "--json"]
+    result = CliRunner().invoke(app, args)
+    assert result.exit_code == 0, result.output
+    data = json.loads(result.stdout)["data"]
+    assert data["config"]["motion_window"] == 0.2
+    events = data["per_episode"][0]["events"]
+    assert [(e["frame"], e["confirmed_frame"]) for e in events] == [(18, 20), (21, 23)]
