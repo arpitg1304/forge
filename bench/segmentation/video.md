@@ -2,6 +2,62 @@
 
 The [protocol](video_protocol.md) fixes the main comparison and an additional split check. The target is **when a visible movement happens**. None of these measurements establishes object contact, task completion or downstream policy quality.
 
+## What worked on this Mac
+
+**Start with simple camera features.** Frame differences located rapid gripper changes on Cabinet. On DROID, optical flow after subtracting global camera motion was the strongest camera-only method on the main split. Larger image encoders brought no consistent advantage. Keep telemetry and original timestamps available.
+
+### Event F1 within 250 ms
+
+Each cell shows **main split / five-fold check**. The main evaluation covers 158 Cabinet jaw estimates on 15 episodes and 30 DROID motion estimates on five episodes. The wrist and exterior columns score the same DROID targets.
+
+| Method | Cabinet wrists | DROID wrist | DROID exterior |
+|---|---:|---:|---:|
+| Measured positions | 0.771 / 0.807 | 0.571 / 0.520 | 0.571 / 0.520 |
+| Pixel difference | 0.742 / 0.763 | 0.373 / 0.513 | 0.456 / 0.416 |
+| Optical flow | 0.559 / 0.506 | 0.592 / 0.425 | 0.448 / 0.385 |
+| Residual flow | 0.523 / 0.492 | 0.600 / 0.508 | 0.621 / 0.519 |
+| DINOv2 Small | 0.660 / 0.681 | 0.369 / 0.362 | 0.471 / 0.496 |
+| DINOv2 Base | 0.670 / 0.661 | 0.393 / 0.366 | 0.500 / 0.500 |
+| DINOv2 Large | 0.634 / 0.620 | 0.059 / 0.374 | 0.468 / 0.443 |
+| SigLIP SO400M | 0.571 / 0.608 | 0.481 / 0.403 | 0.111 / 0.333 |
+| Telemetry and camera agreement | 0.777 / 0.833 | 0.348 / 0.529 | 0.468 / 0.522 |
+
+**Review precision.** On Cabinet, 101 of 102 proposals supported by both camera and telemetry matched a reference, with 57 misses. Telemetry alone had 121 matches, 35 extras and 37 misses. Agreement could prioritize a short review queue. Using it to delete unsupported movements would lose 20 more visible transitions. The paired 95% interval for the F1 difference was −0.091 to +0.092.
+
+**Timing.** At ±100 ms, Cabinet pixel difference scored 0.684 and the gripper threshold scored 0.287. At ±500 ms the same methods scored 0.756 and 0.994. The visual peak and a sensor threshold crossing describe different parts of a stroke. Sampling at 5 Hz limits the precision of these estimates.
+
+**Transfer.** DROID exterior residual flow matched 18 of 30 estimates with ten extras. Telemetry matched 20 with 20 extras. Their F1 difference was +0.049 with a paired 95% interval of −0.075 to +0.203. In the five-fold check their F1 scores were nearly equal. On the wrist, calibration selected pixel difference for fusion, which missed many evaluation events. The selected feature changed across folds.
+
+**Failure case.** On DROID wrist clips 015, 016 and 018, every DINOv2 Large pair exceeded the calibrated threshold. A continuously active trace produces no change of state. The model proposed only four transitions across the five test clips. Its performance improved markedly when calibration rotated. This illustrates the sensitivity of a single absolute threshold across scenes.
+
+### Feature extraction speed
+
+One warm pass over 3,200 images on an Apple M5 Pro with 64 GiB RAM, macOS 26.3.2. The CPU methods include grayscale conversion and pairwise scoring. Encoder timing includes preprocessing, FP32 inference on Apple Metal and return of normalized host vectors in batches of up to 16. It excludes the final cheap cosine comparison. Model loading, video decode, disk access and boundary scoring are excluded. These are local measurements with other light work on the same machine.
+
+| Feature | Vision parameters | Dimensions | Seconds | Images/s |
+|---|---:|---:|---:|---:|
+| Pixel difference | — | — | 1.13 | 2,824.8 |
+| Optical flow | — | — | 4.34 | 738.2 |
+| Residual flow | — | — | 6.36 | 503.3 |
+| DINOv2 Small | 22.1M | 384 | 12.41 | 257.9 |
+| DINOv2 Base | 86.6M | 768 | 31.98 | 100.1 |
+| DINOv2 Large | 304.4M | 1,024 | 99.93 | 32.0 |
+| SigLIP SO400M | 428.2M | 1,152 | 489.96 | 6.5 |
+
+### Try the study settings
+
+These thresholds were calibrated on five episodes per task. They apply to the indicated views at 5 Hz. Use separate calibration recordings on another setup.
+
+```bash
+forge segment ./aloha_mobile_cabinet --method video --camera cam_left_wrist \
+  --video-feature difference --video-threshold 42.6984644 --video-hz 5 \
+  --video-rule peaks --min-duration 0.2 --label --export cabinet.json
+
+forge segment ./droid_100 --method video --camera exterior_image_1_left \
+  --video-feature residual --video-threshold 0.2973238 --video-hz 5 \
+  --video-rule transitions --debounce 0.2 --min-duration 0.2 --label --export droid.json
+```
+
 ## Methods
 
 We decoded 3,200 original RGB samples at 5 Hz across 30 episode windows and two views per window. There were 20 twelve-second Cabinet windows and ten eight-second DROID windows. The same sampled arrays went to every feature extractor. Image encoders retained their native preprocessing, so comparisons across families also reflect resolution and preprocessing. DINOv2 used final CLS vectors at 224 pixels. SigLIP used its pooled image representation at 384 pixels. All vectors were L2-normalized before scoring adjacent cosine distances. Per-episode catalog embeddings would lose this timing information.

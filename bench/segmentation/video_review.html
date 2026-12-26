@@ -53,7 +53,7 @@ canvas{width:100%;border-radius:6px;margin-top:5px;display:block}
 <p id="caption"></p>
 <table><thead><tr><th>Method</th><th>F1</th><th>Images/s</th></tr></thead><tbody id="methods"></tbody></table>
 <p id="stats"></p>
-<p id="units">Speed covers feature extraction from decoded RGB. Pixel methods run on CPU and encoders on Apple Metal. No decoding or model loading is timed.</p>
+<p id="units">Speed covers feature extraction from decoded RGB. Pixel methods run on CPU and encoders on <span id="device"></span>. No decoding or model loading is timed.</p>
 </section>
 <section>
 <div class="shots">
@@ -117,7 +117,7 @@ function jump(j){
 function select(name){
   stop();method=name;events=view.events[name];choice=-1;
   const metric=group.metrics[name];
-  $('stats').textContent=labels[name]+' · '+metric.tp+' matched, '+metric.fp+' extra, '+metric.fn+' missed. Precision '+metric.precision?.toFixed(3)+' · Recall '+metric.recall?.toFixed(3)+'. F1 interval '+metric.ci.map(x=>x.toFixed(3)).join('–')+'.';
+  $('stats').textContent=labels[name]+' · '+metric.tp+' matched, '+metric.fp+' extra, '+metric.fn+' missed. Precision '+(metric.precision?.toFixed(3)??'—')+' · Recall '+metric.recall?.toFixed(3)+'. F1 interval '+metric.ci.map(x=>x.toFixed(3)).join('–')+'.';
   for(const el of $('methods').querySelectorAll('button')){
     el.setAttribute('aria-pressed',el.dataset.name===name);
     el.closest('tr').classList.toggle('chosen',el.dataset.name===name)
@@ -128,7 +128,7 @@ function select(name){
     el.textContent=(b??a).toFixed(2)+' s';el.className=a==null?'extra':b==null?'miss':'hit';
     el.onclick=()=>jump(i);$('events').append(el)
   });
-  if(events.length)jump(0);else{$('state').textContent='No events';show(0)}
+  if(events.length)jump(Math.max(0,events.findIndex(([a,b])=>a!=null&&b!=null)));else{$('state').textContent='No events';show(0)}
 }
 function load(){
   view=group.clips[+clip.value];
@@ -156,5 +156,6 @@ clip.onchange=load;step.oninput=()=>{stop();show(+step.value)};
 $('prev').onclick=()=>{stop();show(+step.value-1)};$('next').onclick=()=>{stop();show(+step.value+1)};
 $('graph').onclick=e=>{stop();const r=$('graph').getBoundingClientRect();show(Math.floor(((e.clientX-r.left)*700/r.width-90)/595*(+step.max+2)))};
 $('play').onclick=()=>{if(timer)return stop();if(+step.value===+step.max)show(0);$('play').textContent='Pause';timer=setInterval(()=>+step.value===+step.max?stop():show(+step.value+1),200)};
+$('device').textContent=data.device;
 choose('cabinet')
 </script></html>

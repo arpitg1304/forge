@@ -61,8 +61,11 @@ def build(root, out):
             limits={k: trials[0]["threshold"] for k, trials in data["calibration"].items()},
             metrics=data["metrics"]["0.25"],
         )
+    devices = sorted({v["device"] for v in report["timing"].values() if "model_id" in v})
     info = dict(
-        groups=payload, rates={k: v["images_per_second"] for k, v in report["timing"].items()}
+        device=", ".join({"mps": "Apple Metal"}.get(d, d.upper()) for d in devices),
+        groups=payload,
+        rates={k: v["images_per_second"] for k, v in report["timing"].items()},
     )
     html = Path(__file__).with_name("video_review.html").read_text()
     out.parent.mkdir(parents=True, exist_ok=True)
