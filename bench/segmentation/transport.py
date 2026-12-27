@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 
 KEY = Path(__file__).with_name("transport_key.json")
+CABINET = KEY.with_name("transport_cabinet.json")
 
 
 def validate(key):
@@ -20,7 +21,11 @@ def validate(key):
         if (dataset, episode) in seen or scenes.setdefault(scene, split) != split:
             raise ValueError("Repeated episode or scene across splits")
         seen.add((dataset, episode))
-        allowed = {"dev", "eval"} if dataset == "droid_100" else {"transfer"}
+        allowed = {
+            "droid_100": {"dev", "eval"},
+            "aloha_mobile_shrimp": {"transfer"},
+            "aloha_mobile_cabinet": {"cabinet"},
+        }[dataset]
         if split not in allowed or "wrist" in clip["camera"]:
             raise ValueError("Unexpected split or primary view")
         start, stop = clip["start"], clip["stop"]
@@ -120,11 +125,11 @@ def decode(path, first, count, source):
         video.release()
 
 
-def build(out, hub):
-    key = json.loads(KEY.read_text())
+def build(out, hub, key_path=KEY):
+    key = json.loads(key_path.read_text())
     validate(key)
     out.mkdir(parents=True, exist_ok=True)
-    index = {"key_sha256": sha256(KEY), "clips": []}
+    index = {"key_sha256": sha256(key_path), "clips": []}
     for dataset, source in key["sources"].items():
         root, rows = snapshot(hub, source)
         for clip in key["clips"]:
@@ -177,9 +182,9 @@ def atlas(frames, columns):
     return base64.b64encode(buf).decode("ascii")
 
 
-def review(out):
+def review(out, key_path=KEY):
     index = json.loads((out / "index.json").read_text())
-    if index["key_sha256"] != sha256(KEY):
+    if index["key_sha256"] != sha256(key_path):
         raise ValueError("Wrong review key")
     for clip in index["clips"]:
         path = out / clip["file"]
@@ -201,8 +206,10 @@ if __name__ == "__main__":
     parser.add_argument(
         "--review", action="store_true", help="Build blinded HTML from existing clips"
     )
+    parser.add_argument("--cabinet", action="store_true", help="Use the separate pot-lift check")
     args = parser.parse_args()
+    key_path = CABINET if args.cabinet else KEY
     if args.review:
-        review(args.out)
+        review(args.out, key_path)
     else:
-        build(args.out, args.hub)
+        build(args.out, args.hub, key_path)

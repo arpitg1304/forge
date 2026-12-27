@@ -6,6 +6,8 @@ windows from distinct episodes. In 16 windows we ask twice, switching only
 the target box. For example, DROID 21 shows a duck and a metal pot.
 A detector that ignores the target will give both the same answer.
 
+The [follow-up study](transport_followup.md) tests camera compensation, onset timing and small learned models on this set and a new pot-lift task.
+
 ## Provisional reference set
 
 | Split | Episodes | Targets | Onset | No transport | Unclear |

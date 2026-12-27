@@ -28,9 +28,9 @@ def measure(rgb, fps, *boxes):
     return result
 
 
-def inputs(root, key, index):
+def inputs(root, key, index, key_path=KEY):
     """Validate the join before extracting any features. Use the primary view only."""
-    if index["key_sha256"] != sha256(KEY):
+    if index["key_sha256"] != sha256(key_path):
         raise ValueError("Wrong transport key")
     for clip, saved in zip(key["clips"], index["clips"], strict=True):
         source = key["sources"][clip["dataset"]]

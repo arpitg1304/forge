@@ -1,6 +1,6 @@
 # Evaluating segmentation
 
-See [video segmentation](video.md) for the camera and embedding comparison and [the coffee pod pilot](object.md) for tracking an object alongside a gripper. The [cross-scene transport set](transport.md) adds 56 clips with paired targets and a blinded review workflow.
+See [video segmentation](video.md) for the camera and embedding comparison and [the coffee pod pilot](object.md) for tracking an object alongside a gripper. The [cross-scene transport set](transport.md) adds 56 clips with paired targets and a blinded review workflow. The [camera and timing study](transport_followup.md) compares tracking rules with three small temporal models on DROID and ALOHA.
 
 We measure three different things. A **cut** splits the episode. A **typed event** records a sustained change with direction and, for grippers, a particular arm. A **review cursor** chooses where to open the video. None of these establishes grasp success or skill completion.
 

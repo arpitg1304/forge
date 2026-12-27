@@ -34,17 +34,18 @@ def _step(prev, gray, points):
     return nxt[valid], valid
 
 
-def track(frames, gripper, pod=None):
+def track(frames, gripper, pod=None, *, reference=True):
     """Return median displacement from original point identities and survival counts.
 
-    The machine at the top of this fixed camera provides a common reference,
-    independent of the pod box. Never re-seed from later frames.
+    By default the coffee machine above the workspace is the reference.
+    Disable it to estimate camera motion separately. Never re-seed.
     """
     import cv2
 
     prev = cv2.cvtColor(frames[0], cv2.COLOR_RGB2GRAY)
     h, w = prev.shape
-    boxes = dict(background=(0, 0, w, h // 4), gripper=gripper)
+    boxes = dict(background=(0, 0, w, h // 4)) if reference else {}
+    boxes["gripper"] = gripper
     if pod is not None:
         boxes["pod"] = pod
     seeds = [_seed(prev, box) for box in boxes.values()]
