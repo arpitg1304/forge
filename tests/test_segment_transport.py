@@ -70,3 +70,60 @@ def test_video_offset_is_local_to_the_file(key):
     meta[f"videos/{camera}/from_timestamp"] += 0.01
     with pytest.raises(ValueError, match="clock"):
         location(src, meta, clip, camera)
+
+
+def test_transport_native_windows_and_scale(monkeypatch):
+    import numpy as np
+
+    from bench.segmentation import transport_scores as study
+
+    def fake_extract(rgb, *boxes, window):
+        assert window == (2 if len(rgb) == 36 else 8)
+        width = rgb.shape[2] if boxes else 160
+        fps = 15 if len(rgb) == 36 else 50
+        return dict(scores=[window * width / fps])
+
+    monkeypatch.setattr(study, "extract", fake_extract)
+    for n, w, fps in [(36, 320, 15), (120, 640, 50)]:
+        for boxes in [(), ([0, 0, 10, 10],)]:
+            assert study.measure(np.empty((n, 1, w)), fps, *boxes)["scores"] == pytest.approx([1.0])
+
+
+def test_transport_loss_never_counts_as_a_successful_pair():
+    from bench.segmentation.transport_scores import summarize_split
+
+    def target(label, lost):
+        f = dict(scores=[0, 1], peak=1, tracks={"lost": lost})
+        return dict(
+            episode=3,
+            split="eval",
+            fps=15,
+            label=label,
+            frame=1 if label == "onset" else None,
+            features={"shared": f},
+            kind="paired_neighbor" if label == "none" else "rigid",
+        )
+
+    settings = dict(trials={"shared": [{"threshold": 0.5}]})
+    rows = [target("onset", None), target("none", 0)]
+    stats, clusters = summarize_split(rows, "shared", settings)
+    assert len(clusters) == 1
+    assert (stats["tp"], stats["alarms"], stats["lost_negatives"], stats["paired_success"]) == (
+        1,
+        0,
+        1,
+        0,
+    )
+    rows[1]["features"]["shared"].update(peak=None, tracks={"lost": None})
+    assert summarize_split(rows, "shared", settings)[0]["paired_success"] == 1
+    rows[0] = target("onset", 10)
+    stats, _ = summarize_split(rows, "shared", settings)
+    assert (stats["fn"], stats["lost_positives"], stats["paired_success"]) == (1, 1, 0)
+
+
+def test_transport_fits_only_development_and_converts_clock():
+    from bench.segmentation.transport_scores import fit, predict
+
+    with pytest.raises(ValueError, match="development"):
+        fit([dict(split="eval")])
+    assert predict({"fps": 50}, {"clock_seconds": 0.8}, "clock") == (40, None)

@@ -68,13 +68,13 @@ def track(frames, gripper, pod=None):
     return dict(xy=xy, counts=counts, lost=None)
 
 
-def movement(xy):
-    """Eight-frame displacement, gated by agreement in direction for two boxes."""
+def movement(xy, window=WINDOW):
+    """Window displacement, gated by agreement in direction for two boxes."""
     bg = np.asarray(xy["background"])
 
     def vector(name):
         pos = np.asarray(xy[name]) - bg
-        return pos[WINDOW:] - pos[:-WINDOW]
+        return pos[window:] - pos[:-window]
 
     g = vector("gripper")
     speed = np.linalg.norm(g, axis=1)
@@ -86,23 +86,23 @@ def movement(xy):
     return np.maximum(0, (g * p).sum(axis=1)) / np.maximum(denom, 1e-9)
 
 
-def extract(frames, gripper=None, pod=None):
+def extract(frames, gripper=None, pod=None, *, window=WINDOW):
     """One restart score per adjacent image pair, indexed by its first frame."""
-    if len(frames) < 2 * WINDOW + 1:
+    if window < 1 or len(frames) < 2 * window + 1:
         raise ValueError("Too few frames for a restart")
     tracks = None
     if gripper is None:
         if pod is not None:
             raise ValueError("Pod tracking needs a gripper box")
         flow = pixel_change(frames, "residual")
-        motion = np.convolve(flow, np.ones(WINDOW), mode="valid")
+        motion = np.convolve(flow, np.ones(window), mode="valid")
     else:
         tracks = track(frames, gripper, pod)
-        motion = movement(tracks["xy"]) if tracks["lost"] is None else None
+        motion = movement(tracks["xy"], window) if tracks["lost"] is None else None
     scores = np.zeros(len(frames) - 1)
     peak = None
     if motion is not None:
-        scores[WINDOW : len(frames) - WINDOW] = np.maximum(0, motion[WINDOW:] - motion[:-WINDOW])
+        scores[window : len(frames) - window] = np.maximum(0, motion[window:] - motion[:-window])
         if scores.max() > 0:
             peak = int(scores.argmax())
     return dict(scores=scores.tolist(), peak=peak, tracks=tracks)
