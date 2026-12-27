@@ -137,7 +137,7 @@ class QualityAnalyzer:
                 eq.flags.append(kind)
         regular = True
         if timestamps is not None:
-            eq.timestamps = timestamp_regularity(t, effective_fps)
+            eq.timestamps = timestamp_regularity(t, effective_fps, self.config.max_gap_factor)
             regular = (
                 eq.timestamps.num_gaps == 0
                 and eq.timestamps.jitter_ratio <= self.config.jitter_warn_ratio

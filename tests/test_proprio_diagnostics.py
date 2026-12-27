@@ -143,7 +143,7 @@ def test_roundtrip_preserves_events_status_and_static(tmp_path):
     assert loaded.static == eq.static
     assert loaded.metric_status == eq.metric_status
     assert loaded.subscores == eq.subscores
-    assert loaded.scorer_version == "q-v3-proprio"
+    assert loaded.scorer_version == "q-v4-proprio"
 
 
 def test_legacy_report_loads_without_inventing_intervals():
@@ -247,3 +247,26 @@ def test_recovery_across_gap_is_not_evidence():
     assert "timestamp_gaps" in eq.flags
     assert "action_spike_candidate" not in eq.flags
     assert "stuck_joint_candidate" not in eq.flags
+
+
+@pytest.mark.parametrize("fps", [16, 30, 50])
+def test_single_dropped_sample_has_consistent_flag_and_event(fps):
+    t, q = trajectory(fps)
+    t[20:] += 1 / fps
+    eq = QualityAnalyzer(fps=fps).analyze_episode_arrays("drop", states=q, timestamps=t)
+    assert "timestamp_gaps" in eq.flags
+    assert eq.timestamps.gap_locations == [19]
+    assert [(e.start_frame, e.end_frame) for e in eq.events if e.kind == "timestamp_gap"] == [(19, 21)]
+    relaxed = QualityAnalyzer(fps=fps, max_gap_factor=2.5).analyze_episode_arrays(
+        "relaxed", states=q, timestamps=t
+    )
+    assert "timestamp_gaps" not in relaxed.flags
+    assert not any(e.kind == "timestamp_gap" for e in relaxed.events)
+
+
+def test_uniform_slow_clock_does_not_create_gap_events():
+    t, q = trajectory()
+    eq = QualityAnalyzer().analyze_episode_arrays("slow", states=q, timestamps=t * 2)
+    assert "sample_rate_mismatch" in eq.flags
+    assert "timestamp_gaps" not in eq.flags
+    assert not any(e.kind == "timestamp_gap" for e in eq.events)
