@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forge · Transport review</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;max-width:1220px;padding:32px;background:#08121a;color:#e7f1f6;font:15px/1.45 system-ui;font-variant-numeric:tabular-nums}
+header,nav,.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header{justify-content:space-between;color:#81e5d4;border-bottom:1px solid #264050;padding-bottom:17px}
+small,header,b{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.6px;text-transform:uppercase}
+h1{font-size:clamp(26px,3.1vw,38px);margin:20px 0 4px;letter-spacing:-1px}
+p,small{color:#a5bbca}p{margin:6px 0 15px}select,button{background:#182d3c;border:1px solid #355567;color:inherit;cursor:pointer;border-radius:7px;font:inherit;padding:8px 12px;max-width:100%}
+button:hover,button[aria-pressed=true],button:focus-visible{background:#16453f;border-color:#6edfc9}
+main{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(295px,1fr);gap:18px;margin-top:16px}
+section{min-width:0;border:1px solid #273f50;border-radius:12px;background:#101f2b;padding:16px}
+canvas{display:block;width:100%;background:#050d12;border-radius:6px;margin:10px 0}
+input{flex:1;accent-color:#75e2ce;min-width:100px}#decision{color:#80e5d3;min-height:24px;margin:12px 0 0}
+#question{flex:1}#clock{margin-left:auto}
+#actions{border-top:1px solid #304452;padding-top:14px;margin-top:16px}
+#actions button{flex:1 1 auto}#hit{background:#175149;border-color:#60c9b5}
+#note{font-size:13px;margin-top:18px}
+@media(max-width:800px){body{padding:16px}main{display:block}section{margin-bottom:12px;padding:12px}#question{flex-basis:100%}button{font-size:14px}}
+</style>
+<header><span>Forge &nbsp; / &nbsp; Independent review</span><span id="progress"></span><button id="export">Export labels</button></header>
+<h1 id="title"></h1>
+<p>Mark the first frame where the target begins moving with the gripper for at least 0.1 seconds. Ignore brief nudges and jaw closure. Choose unclear if the motion is hidden.</p>
+<nav><button id="back">← Target</button><select id="question" aria-label="Target"></select><button id="forward">Target →</button></nav>
+<main>
+<section>
+<div class="row"><small id="primary"></small><small id="clock"></small></div>
+<canvas id="video" aria-label="Primary view"></canvas>
+<div class="row"><button id="play">Play</button><button id="prev" aria-label="Previous frame">−1</button><button id="next" aria-label="Next frame">+1</button><input type="range" min="0" value="0" id="seek" aria-label="Episode frame"><button id="first">Start</button></div>
+<div id="actions" class="row"><button id="hit">Mark onset here</button><button id="none">No transport</button><button id="unclear">Unclear</button><button id="clear">Undo label</button></div>
+<p id="decision" role="status"></p>
+</section>
+<section>
+<small>Initial boxes · <span style="color:#ffc15e">target</span> / <span style="color:#7ae6d5">gripper</span></small>
+<canvas id="boxes" aria-label="Initial boxes"></canvas>
+<div id="other"><div class="row"><small>Check view</small><select id="camera" aria-label="Check view"></select></div><canvas id="aux" aria-label="Synchronized check view"></canvas></div>
+<p id="note">Use ← and → to step through original frames. Space toggles playback. Verify the onset in the primary view. Times start at the beginning of each clip.</p>
+</section>
+</main>
+<p id="storage">Provisional answers are hidden. This page saves your draft in this browser when available. Export labels to keep a separate copy.</p>
+<script>
+const data=/*DATA*/;
+const $=id=>document.getElementById(id), seek=$('seek'), question=$('question'), camera=$('camera');
+const items=data.clips.flatMap(clip=>clip.targets.map(target=>({clip,target})));
+const storageKey='forge-transport-'+data.key_sha256;
+let answers={}, clip, target, primary, aux, timer;
+try{answers=JSON.parse(localStorage.getItem(storageKey)||'{}')}catch{}
+function stop(){clearInterval(timer);timer=null;$('play').textContent='Play'}
+function paint(id,img,n){
+  if(!img?.naturalWidth)return;
+  const canvas=$(id),w=img.naturalWidth/clip.columns,h=img.naturalHeight*clip.columns/(clip.stop-clip.start);
+  canvas.width=w;canvas.height=h;
+  const ctx=canvas.getContext('2d');
+  ctx.drawImage(img,n%clip.columns*w,Math.floor(n/clip.columns)*h,w,h,0,0,w,h);
+  if(id==='boxes'){
+    ctx.lineWidth=w/220;
+    for(const [box,color] of [[clip.gripper,'#44efcf'],[target.box,'#ffac28']]){
+      const [x,y,r,b]=box;ctx.strokeStyle=color;ctx.strokeRect(x,y,r-x,b-y)
+    }
+  }
+}
+function show(i){
+  seek.value=i;const n=+seek.value;
+  $('clock').textContent='Frame '+(clip.start+n)+' · '+(n/clip.fps).toFixed(2)+' s';
+  paint('video',primary,n);paint('aux',aux,n)
+}
+function loadImage(name){
+  const img=new Image();
+  img.onload=()=>{if(img===primary)paint('boxes',img,0);if(img===primary||img===aux)show(+seek.value)};
+  img.src='data:image/webp;base64,'+clip.media[name];return img
+}
+function label(){
+  const saved=answers[target.id];
+  $('decision').textContent=saved?.label==='onset'?'Marked frame '+saved.frame:saved?.label==='none'?'Marked no transport':saved?'Marked unclear':'Awaiting review';
+  $('progress').textContent=items.filter(x=>answers[x.target.id]).length+' / '+items.length+' reviewed';
+  for(const [i,x] of items.entries())question.options[i].textContent=(answers[x.target.id]?'✓ ':'')+(i+1)+' · '+x.clip.dataset+' / '+x.clip.episode+' · '+x.target.name
+}
+function choose(i){
+  stop();question.selectedIndex=(i+items.length)%items.length;
+  ({clip,target}=items[question.selectedIndex]);
+  $('title').textContent=target.name;
+  $('primary').textContent=clip.camera.split('.').pop().replaceAll('_',' ')+' · '+clip.fps+' Hz';
+  camera.replaceChildren();
+  for(const name of Object.keys(clip.media))if(name!==clip.camera)camera.add(new Option(name.includes('wrist')?'Wrist':'Other exterior',name));
+  $('other').hidden=!camera.length;
+  for(const id of ['video','boxes','aux'])$(id).width=320;
+  primary=loadImage(clip.camera);aux=camera.length?loadImage(camera.value):null;
+  seek.max=clip.stop-clip.start-1;
+  show((answers[target.id]?.frame??clip.start)-clip.start);label()
+}
+function mark(value){
+  stop();
+  if(value)answers[target.id]={label:value,frame:value==='onset'?clip.start+Number(seek.value):null};
+  else delete answers[target.id];
+  try{localStorage.setItem(storageKey,JSON.stringify(answers))}catch{$('storage').textContent='Browser storage is unavailable. Export your labels before leaving.'}
+  label()
+}
+question.onchange=()=>choose(question.selectedIndex);
+camera.onchange=()=>{aux=loadImage(camera.value)};
+$('back').onclick=()=>choose(question.selectedIndex-1);$('forward').onclick=()=>choose(question.selectedIndex+1);
+$('first').onclick=()=>{stop();show(0)};
+$('play').onclick=()=>{
+  if(timer)return stop();
+  if(+seek.value===+seek.max)show(0);
+  $('play').textContent='Pause';
+  timer=setInterval(()=>+seek.value===+seek.max?stop():show(+seek.value+1),1000/clip.fps)
+};
+$('prev').onclick=()=>{stop();show(+seek.value-1)};$('next').onclick=()=>{stop();show(+seek.value+1)};
+seek.oninput=()=>{stop();show(+seek.value)};
+document.onkeydown=e=>{
+  if(e.target.matches('select,input')||e.altKey||e.metaKey||e.ctrlKey)return;
+  const id={ArrowLeft:'prev',ArrowRight:'next',' ':'play'}[e.key];
+  if(id){e.preventDefault();$(id).click()}
+};
+$('hit').onclick=()=>mark('onset');$('none').onclick=()=>mark('none');$('unclear').onclick=()=>mark('unclear');$('clear').onclick=()=>mark(null);
+$('export').onclick=()=>{
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(new Blob([JSON.stringify({key_sha256:data.key_sha256,answers},null,2)],{type:'application/json'}));
+  link.download='transport-review.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+};
+for(const x of items)question.add(new Option());
+choose(0)
+</script>
+</html>
