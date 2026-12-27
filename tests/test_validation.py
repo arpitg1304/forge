@@ -293,3 +293,213 @@ def test_float32_rounding_at_speed_limit():
     assert validate_arrays(**args)["valid"]
     states[2500] += 0.00002
     assert validate_arrays(**args)["examples"][0]["frame"] == 2500
+
+
+def sensor_trace():
+    t = np.arange(100, dtype=float) / 20
+    return np.column_stack([1 + t, 4 - t, np.zeros_like(t)])
+
+
+@pytest.mark.parametrize("code", ["zero_dropout", "zero_tail", "state_freeze", "replayed_state"])
+def test_sensor_discontinuity_evidence(code):
+    q = sensor_trace()
+    assert validate_arrays(states=q)["valid"]
+    if code == "zero_dropout":
+        q[40, 0] = 0
+    elif code == "zero_tail":
+        q[40:, 0] = 0
+    elif code == "state_freeze":
+        q[40:60, 0] = q[39, 0]
+    else:
+        q[40:60] = q[5:25]
+    r = validate_arrays(states=q, spec={"fps": 20})
+    assert r["errors"] == {code: 1}
+    example = r["examples"][0]
+    assert example["frame"] == 40
+    if code == "replayed_state":
+        assert example["source_frame"] == 5 and example["count"] == 20
+    else:
+        assert example["channel"] == 0
+    if code == "state_freeze":
+        assert example["recovery_frame"] == 60 and example["count"] == 20
+    json.dumps(r, allow_nan=False)
+
+
+def test_stale_all_channels_and_legitimate_pause_differ_on_recovery():
+    q = sensor_trace()
+    pause = np.insert(q, [40] * 20, q[39], axis=0)
+    assert validate_arrays(states=pause)["valid"]
+    q[40:60] = q[39]
+    assert validate_arrays(states=q)["errors"] == {"state_freeze": 2}
+
+
+@pytest.mark.parametrize("half_turn", [np.pi, 180.0])
+def test_wrap_after_a_hold_is_ambiguous_but_explicit_limits_still_apply(half_turn):
+    q = np.linspace(0.9, 1.1, 101) * half_turn
+    q[51:] -= 2 * half_turn
+    q = np.insert(q, [51] * 15, q[50])[:, None]
+    assert validate_arrays(states=q)["valid"]
+    assert validate_arrays(states=q, spec={"fps": 20, "max_speed": [half_turn]})["errors"] == {
+        "speed_limit": 1
+    }
+
+
+def test_constant_tail_and_zero_recording_are_informational():
+    q = sensor_trace()
+    q[50:, 0] = q[49, 0]
+    result = validate_arrays(states=q)
+    assert result["valid"] and result["info"] == {"constant_tail": 1}
+    assert result["info_examples"][0]["frame"] == 50
+    q[:] = 0
+    result = validate_arrays(states=q)
+    assert result["valid"] and result["info"] == {"zero_recording": 1}
+
+
+def test_normal_cycles_holds_and_digital_channels_are_not_replays_or_dropouts():
+    cycle = np.tile(np.arange(20), 10)
+    q = np.column_stack([cycle, np.arange(200) % 2, np.zeros(200)])
+    assert validate_arrays(states=q)["valid"]
+    q[60:] = q[59]
+    assert validate_arrays(states=q)["valid"]
+
+
+def test_time_gap_does_not_create_sensor_recovery():
+    q = sensor_trace()
+    q[40:60] = q[39]
+    t = np.arange(len(q)) / 20
+    t[60:] += 1
+    assert validate_arrays(states=q, timestamps=t)["errors"] == {"timestamp_gap": 1}
+
+
+def test_repeated_vectors_do_not_imply_an_entire_recording_is_duplicated(tmp_path):
+    h5py = pytest.importorskip("h5py")
+    q = sensor_trace()
+    for i in range(3):
+        with h5py.File(tmp_path / f"episode_{i}.h5", "w") as f:
+            f["qpos"] = q
+            f["action"] = q if i < 2 else -q
+            f["timestamp"] = np.arange(len(q)) / 20 + i
+    result = validate(tmp_path)
+    assert result["valid"] and result["info"] == {"duplicate_trajectory": 1, "constant_channel": 1}
+    constant = next(e for e in result["info_examples"] if e["code"] == "constant_channel")
+    assert constant["channel"] == 2 and constant["episodes"] == 3
+    example = result["info_examples"][0]
+    assert example["source_episode"] == "episode_0.h5" and example["episode"] == "episode_1.h5"
+    strict = validate(tmp_path, {"require_unique_episodes": True})
+    assert strict["errors"] == {"duplicate_trajectory": 1}
+    assert strict["examples"][0] == example
+    assert strict["coverage"]["trajectory"] == 3
+    with pytest.raises(ValueError, match="dataset"):
+        validate_arrays(states=q, spec={"require_unique_episodes": True})
+    with pytest.raises(ValueError, match="boolean"):
+        validate(tmp_path, {"require_unique_episodes": "false"})
+
+
+def test_cli_info_is_separate_from_validation_errors(tmp_path):
+    h5py = pytest.importorskip("h5py")
+    path = tmp_path / "sample.h5"
+    with h5py.File(path, "w") as f:
+        f["qpos"] = np.zeros((20, 2))
+        f["action"] = np.zeros((20, 2))
+    result = CliRunner().invoke(app, ["validate", str(path), "--json"])
+    envelope = json.loads(result.stdout)
+    assert result.exit_code == 0 and envelope["ok"]
+    assert envelope["data"]["info"] == {"zero_recording": 1}
+    assert envelope["data"]["finding_levels"] == {"zero_recording": "note"}
+    assert envelope["data"]["errors"] == {}
+
+
+def test_freeze_in_slow_region_needs_discontinuous_local_recovery():
+    q = np.cumsum(np.r_[np.ones(40), np.full(60, 0.001)])[:, None]
+    pause = np.insert(q, [60] * 20, q[59], axis=0)
+    assert validate_arrays(states=pause)["valid"]
+    q[60:80] = q[59]
+    assert validate_arrays(states=q)["errors"] == {"state_freeze": 1}
+
+
+def test_constant_channel_requires_identical_values_throughout_dataset(tmp_path):
+    h5py = pytest.importorskip("h5py")
+    for i in range(2):
+        with h5py.File(tmp_path / f"{i}.h5", "w") as f:
+            q = sensor_trace()
+            q[:, 2] = i
+            f["qpos"] = q
+            f["action"] = q
+    assert "constant_channel" not in validate(tmp_path)["info"]
+
+
+def test_copied_trajectory_starting_at_frame_zero_is_localized_from_exit():
+    q = sensor_trace()
+    q[40:60] = q[:20]
+    result = validate_arrays(states=q)
+    assert result["errors"] == {"replayed_state": 1}
+    match = result["examples"][0]
+    assert (match["source_frame"], match["frame"], match["count"]) == (0, 40, 20)
+
+
+def test_synchronized_pause_with_a_fast_restart_requires_stronger_evidence():
+    q = sensor_trace()
+    q[40:, 0] += 0.15
+    paused = np.insert(q, [40] * 20, q[39], axis=0)
+    assert validate_arrays(states=paused)["valid"]
+    # With uninterrupted peer motion the same jump has corroborating evidence.
+    paused[:, 1] = np.linspace(2, 3, len(paused))
+    assert validate_arrays(states=paused)["errors"] == {"state_freeze": 1}
+
+
+def test_quality_export_and_json_distinguish_recording_faults_from_training_notes(tmp_path):
+    h5py = pytest.importorskip("h5py")
+    dataset = tmp_path / "records"
+    dataset.mkdir()
+    t = np.arange(180) / 30
+    q = np.minimum(t, 4)[:, None] * 0.1
+    for i in range(2):
+        with h5py.File(dataset / f"episode_{i}.h5", "w") as f:
+            f["qpos"] = q
+            f["action"] = q + 0.2
+            f["timestamp"] = t
+            if i:
+                f["qpos"][42] = np.inf
+    export = tmp_path / "report.json"
+    result = CliRunner().invoke(
+        app,
+        [
+            "quality",
+            str(dataset),
+            "--fps",
+            "30",
+            "--action-semantics",
+            "position",
+            "--tracking-pairs",
+            "0:0",
+            "--export",
+            str(export),
+            "--json",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    data = json.loads(result.stdout)["data"]
+    original, broken = data["per_episode"]
+    assert original["finding_levels"]["dead_actions"] == "note"
+    assert original["finding_levels"]["tracking_stall_candidate"] == "note"
+    assert set(original["finding_levels"].values()) == {"note"}
+    assert original["subscores"]["dead_actions"] < 1
+    assert "dead_actions" in original["flags"]
+    assert broken["finding_levels"] == {"inf_in_states": "fault"}
+    assert json.loads(export.read_text())["per_episode"] == data["per_episode"]
+    validation = validate(dataset)
+    assert validation["finding_levels"]["infinite_value"] == "fault"
+    assert not validation["valid"]
+
+
+def test_command_edge_is_a_note_and_measured_limit_is_a_fault():
+    data = recording()
+    data["actions"][12, 0] = 0.999
+    eq = QualityAnalyzer(
+        fps=20, action_limits=((-1, 1), (-1, 1)), saturation_dim_flag=0.0
+    ).analyze_episode_arrays("edge", data["actions"], data["states"], data["timestamps"])
+    assert eq.saturated_dims == [0]
+    assert eq.to_dict()["finding_levels"]["saturated_dims"] == "note"
+    assert validate_arrays(**data, spec=SPEC)["valid"]
+    data["states"][12, 0] = 1.001
+    assert validate_arrays(**data, spec=SPEC)["finding_levels"]["position_limit"] == "fault"

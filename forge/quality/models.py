@@ -121,21 +121,34 @@ class EpisodeQuality:
     def finding_roles(self) -> dict[str, str]:
         """Classify flags and time-localized events without removing review evidence."""
         roles = {}
+        if self.saturated_dims:
+            roles["saturated_dims"] = "review"
         for key in [*self.flags, *(event.kind for event in self.events)]:
             if key in {"dead_actions", "held_command", "motion_pause", "mostly_static", "direction_reversal"}:
                 roles[key] = "diagnostic"
             elif key.startswith(("nan_in_", "inf_in_")) or key in {
                 "invalid_timestamps", "duplicate_timestamps", "out_of_order_timestamps",
                 "timestamp_gap", "timestamp_gaps", "sample_rate_mismatch",
+                "video_invalid_pixels", "video_decode_failure", "video_camera_missing",
+                "video_invalid_timestamps", "video_frame_drops",
             }:
                 roles[key] = "integrity"
             else:
                 roles[key] = "review"
         return roles
 
+    @property
+    def finding_levels(self) -> dict[str, str]:
+        """Recording integrity verdicts are separate from heuristic training scores."""
+        return {
+            key: "fault" if role == "integrity" else "note"
+            for key, role in self.finding_roles.items()
+        }
+
     def to_dict(self) -> dict:
         d = asdict(self)
         d["finding_roles"] = self.finding_roles
+        d["finding_levels"] = self.finding_levels
         d.pop("video")
         if self.static is not None:
             d["static_fraction"] = self.static.static_fraction

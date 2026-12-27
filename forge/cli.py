@@ -1985,6 +1985,9 @@ def validate_cmd(
 
     publish(result)
     console.print(f"Checked {result['episodes']} episodes, {result['frames']} frames")
+    if not json_mode():
+        for code, count in result["info"].items():
+            console.print(f"Info: {code} ({count})")
     if not result["valid"]:
         for code, count in result["errors"].items():
             console.print(f"{code} ({count})")
@@ -2261,6 +2264,8 @@ def quality_cmd(
     # Build the quality report panel
     lines: list[str] = []
     display_score = f"{score:.1f} / 10" if score is not None else "N/A — review diagnostic events"
+    fault_count = sum("fault" in ep.finding_levels.values() for ep in report.per_episode)
+    lines.append(f"Recording faults detected in {fault_count} of {report.num_episodes} episodes")
     lines.append(f"Heuristic Quality Score: [{score_color}]{display_score}[/{score_color}]")
     lines.append(f"[dim]q-v4-proprio · {len(scores)}/{report.num_episodes} episodes scored; not a task-success grade[/dim]")
     lines.append("")
@@ -2295,7 +2300,7 @@ def quality_cmd(
             flag_key = flag_map.get(key, "")
             flagged_count = len(report.flagged_episodes.get(flag_key, []))
 
-            flag_str = f"  {flagged_count} flagged" if flagged_count > 0 else "  OK"
+            flag_str = f"  {flagged_count} notes" if flagged_count else ""
             lines.append(f"{label:<24} {bar}  {val:.2f}{flag_str}")
 
     # Additional signals \u2014 surfaced for inspection but not part of the
@@ -2322,7 +2327,7 @@ def quality_cmd(
             )
         if psd_vals:
             n_flag = len(report.flagged_episodes.get("psd_high_band_chatter", []))
-            flag_str = f"  [yellow]{n_flag} flagged[/yellow]" if n_flag else "  OK"
+            flag_str = f"  {n_flag} notes" if n_flag else ""
             lines.append(
                 f"  PSD high-band fraction   mean={np.mean(psd_vals):.3f}{flag_str}"
             )
@@ -2369,7 +2374,7 @@ def quality_cmd(
             if value is None:
                 return
             n_flag = len(report.flagged_episodes.get(flag_key, []))
-            flag_str = f"  [yellow]{n_flag} flagged[/yellow]" if n_flag else "  OK"
+            flag_str = f"  {n_flag} notes" if n_flag else ""
             lines.append(f"  {label:<26} {format(value, fmt)}{flag_str}")
 
         _vid_line("Sharpness (min, mean)", _vid_mean("min_sharpness"), "blurry", ".0f")
@@ -2398,9 +2403,9 @@ def quality_cmd(
     # Top issues
     if report.flags:
         lines.append("")
-        lines.append("[bold]Top Issues:[/bold]")
+        lines.append("[bold]Quality notes[/bold]")
         for flag in report.flags[:5]:
-            lines.append(f"  [yellow]\u26a0[/yellow] {flag}")
+            lines.append(f"  {flag}")
 
     # Recommendations
     if report.recommendations:

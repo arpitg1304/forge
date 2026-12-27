@@ -215,6 +215,15 @@ def validate(path, spec=None):
                 report.fail("unreadable_hdf5", source=file.name, detail=str(exc))
     if not report.episodes:
         report.fail("no_recordings")
+    elif report.episodes >= 2 and report.coverage["state"] == report.episodes:
+        for channel, value in sorted(report.constant_channels or ()):
+            report.note(
+                "constant_channel",
+                field="state",
+                channel=channel,
+                value=value,
+                episodes=report.episodes,
+            )
     return report.to_dict()
 
 
@@ -231,6 +240,8 @@ def validate_arrays(
 ):
     """Validate one episode of numeric arrays already in memory."""
     spec = parse_spec({} if spec is None else spec)
+    if spec.get("require_unique_episodes"):
+        raise ValueError("Checking episode uniqueness requires a dataset")
     if "robot_type" in spec or "state_names" in spec:
         raise ValueError("Identity checks require dataset metadata")
     report = Report()

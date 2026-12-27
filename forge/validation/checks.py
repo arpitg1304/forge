@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from forge.quality.metrics import timestamp_gap_mask
+from forge.validation.sensors import check_sensors
 
 
 @dataclass
@@ -17,6 +18,15 @@ class Report:
     errors: Counter = field(default_factory=Counter)
     examples: list = field(default_factory=list)
     coverage: Counter = field(default_factory=Counter)
+    info: Counter = field(default_factory=Counter)
+    info_examples: list = field(default_factory=list)
+    trajectories: dict = field(default_factory=dict, repr=False)
+    constant_channels: set[tuple[int, float]] | None = field(default=None, repr=False)
+
+    def note(self, code, **evidence):
+        self.info[code] += 1
+        if self.info[code] <= 5:
+            self.info_examples.append({"code": code, **evidence})
 
     def fail(self, code, **evidence):
         # Preserve examples of later error types even in a badly damaged corpus.
@@ -27,9 +37,15 @@ class Report:
     def to_dict(self):
         return {
             "valid": not self.errors,
+            "finding_levels": {
+                **dict.fromkeys(self.info, "note"),
+                **dict.fromkeys(self.errors, "fault"),
+            },
             "episodes": self.episodes,
             "frames": self.frames,
             "coverage": dict(self.coverage),
+            "info": dict(self.info),
+            "info_examples": self.info_examples,
             "errors": dict(self.errors),
             "examples": self.examples,
         }
@@ -38,11 +54,20 @@ class Report:
 def parse_spec(raw):
     """Validate the caller's physical contract before opening any recordings."""
     shapes = {"position_limits": 2, "max_speed": 1, "max_effort": 1}
-    if not isinstance(raw, dict) or set(raw) - {*shapes, "fps", "robot_type", "state_names"}:
+    if not isinstance(raw, dict) or set(raw) - {
+        *shapes,
+        "fps",
+        "robot_type",
+        "state_names",
+        "require_unique_episodes",
+    }:
         raise ValueError("Expected an object with supported specification keys")
     spec = {}
     for key, value in raw.items():
-        if key == "robot_type":
+        if key == "require_unique_episodes":
+            if type(value) is not bool:
+                raise ValueError("require_unique_episodes must be a boolean")
+        elif key == "robot_type":
             if not isinstance(value, str) or not value.strip():
                 raise ValueError("robot_type must be a nonempty string")
         elif key == "state_names":
@@ -210,3 +235,5 @@ def check_episode(report, episode, data, spec, fps=None, widths=None):
             check_limit("max_speed", "derived_velocity", speed, uncertainty)
         else:
             fail("speed_unavailable")
+
+    check_sensors(report, episode, arrays, dt, spec)

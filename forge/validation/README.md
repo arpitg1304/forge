@@ -60,6 +60,57 @@ of at least three valid intervals, allowing 1% relative error plus a quarter
 period of endpoint jitter over the interval count. A uniformly slow clock
 can therefore trigger a rate mismatch without generating a gap at every row.
 
+## Sensor continuity
+
+Forge checks state samples in storage order. These checks use channel-specific
+changes and exact repeated values. Their thresholds are heuristics. The
+following patterns fail validation.
+
+| Code | Evidence |
+|---|---|
+| `zero_dropout` | An isolated zero between two similar nonzero readings with unusually large jumps on both sides |
+| `zero_tail` | An abrupt drop to zero that persists through the end |
+| `state_freeze` | An exact hold followed by a discontinuous recovery relative to nearby motion |
+| `replayed_state` | Two disjoint, exactly matching moving windows with a discontinuous splice |
+
+For continuity checks, Forge needs at least 12 samples, finite state, and
+an uninterrupted timebase when available. Each channel needs at least 10
+nonzero steps to establish its baseline. A hold requires at least four
+repeated intervals and a quarter second, or five intervals without a timebase.
+A synchronized pause needs stronger evidence on recovery than a single
+stalled channel. Apparent wraps across ±π or ±180° are exempt from the
+freeze check. Explicit speed limits still apply to raw differences.
+Replay detection reports the first match, with at least eight samples and
+six distinct states in the matching window, its `source_frame` and `count`.
+Smooth cycles and simple toggles are excluded.
+
+An all-zero state (`zero_recording`), a channel constant throughout a dataset
+(`constant_channel`), or a formerly active channel that stops updating while
+others move (`constant_tail`) is informational. A naturally idle axis may
+look the same as a failed sensor. Slow drift and repeated segments with
+added noise can escape these checks.
+
+Across episodes Forge compares state and action values in order, excluding
+timestamps and media. Exact repeats of moving trajectories produce a
+`duplicate_trajectory` note with the original episode ID. Deterministic
+rollouts may legitimately repeat. If every episode must be unique, set
+`"require_unique_episodes": true` in the dataset specification. This includes
+short and stationary trajectories and treats duplicates as faults. This
+option requires state data and a dataset-level call.
+
+## Reading the result
+
+For Python use `validate(path, spec)` or `validate_arrays(...)` directly.
+For CLI JSON read the result under `data`, including on exit 1.
+The `finding_levels` map marks every emitted code as **`fault`** or
+**`note`**. Only faults fail validation. `errors` and `examples` contain
+faults. `info` and `info_examples` contain notes that never affect `valid`.
+Use the counts for a complete list of codes, since examples are bounded.
+For example, a file with a limit violation and an idle channel might yield
+`{"position_limit": "fault", "constant_channel": "note"}` in `finding_levels`.
+Use `valid` for the overall verdict. Quality scores, command saturation and
+tracking candidates are independent of it.
+
 In CLI JSON, `data.errors` counts findings grouped by check, source or episode
 and field. `data.examples` keeps up to five examples per code. Sample-level
 examples include the first zero-based frame and channel and the number of
