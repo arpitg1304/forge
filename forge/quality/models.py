@@ -56,7 +56,7 @@ class EpisodeQuality:
 
     episode_id: str
     num_frames: int = 0
-    scorer_version: str = "q-v3-proprio"
+    scorer_version: str = "q-v4-proprio"
     metric_status: dict[str, str] = field(default_factory=dict)
     provenance: dict = field(default_factory=dict)
     events: list[QualityEvent] = field(default_factory=list)
@@ -117,8 +117,25 @@ class EpisodeQuality:
     def is_flagged(self) -> bool:
         return len(self.flags) > 0
 
+    @property
+    def finding_roles(self) -> dict[str, str]:
+        """Classify flags and time-localized events without removing review evidence."""
+        roles = {}
+        for key in [*self.flags, *(event.kind for event in self.events)]:
+            if key in {"dead_actions", "held_command", "motion_pause", "mostly_static", "direction_reversal"}:
+                roles[key] = "diagnostic"
+            elif key.startswith(("nan_in_", "inf_in_")) or key in {
+                "invalid_timestamps", "duplicate_timestamps", "out_of_order_timestamps",
+                "timestamp_gap", "timestamp_gaps", "sample_rate_mismatch",
+            }:
+                roles[key] = "integrity"
+            else:
+                roles[key] = "review"
+        return roles
+
     def to_dict(self) -> dict:
         d = asdict(self)
+        d["finding_roles"] = self.finding_roles
         d.pop("video")
         if self.static is not None:
             d["static_fraction"] = self.static.static_fraction

@@ -36,7 +36,7 @@ class QualityConfig:
     state_scales: tuple[float, ...] | None = None
     motion_speed_threshold: float = 1e-3
     event_min_duration_s: float = 0.5
-    max_gap_factor: float = 2.5
+    max_gap_factor: float = 1.5
     reversal_min_duration_s: float = 0.1
 
     # Tracking is opt-in: absolute position commands and explicit (action,state)

@@ -1963,6 +1963,38 @@ def local_cmd(
         )
 
 
+@app.command("validate")
+def validate_cmd(
+    path: Path = typer.Argument(..., exists=True, readable=True, help="Local LeRobot or ALOHA HDF5 data"),
+    spec: Path | None = typer.Option(None, "--spec", exists=True, dir_okay=False, readable=True,
+                                    help="JSON with expected FPS, robot identity or per-channel limits"),
+) -> None:
+    """Check numeric recordings and declared limits without loading video."""
+    from forge.validation import validate
+
+    try:
+        contract = json.loads(spec.read_text()) if spec else {}
+        if not isinstance(contract, dict):
+            raise ValueError("--spec must contain a JSON object")
+        result = validate(path, contract)
+    except (ValueError, OverflowError) as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    except (ImportError, OSError) as exc:
+        console.print(f"Cannot read recordings: {exc}", markup=False)
+        raise typer.Exit(1) from exc
+
+    publish(result)
+    console.print(f"Checked {result['episodes']} episodes, {result['frames']} frames")
+    if not result["valid"]:
+        for code, count in result["errors"].items():
+            console.print(f"{code} ({count})")
+        if not json_mode():
+            for example in result["examples"]:
+                console.print(json.dumps(example), markup=False)
+        raise typer.Exit(1)
+    console.print("Passed all applicable checks")
+
+
 @app.command("quality")
 def quality_cmd(
     path: str = typer.Argument(..., help="Path to dataset (local or hf://org/repo)"),
@@ -2230,7 +2262,7 @@ def quality_cmd(
     lines: list[str] = []
     display_score = f"{score:.1f} / 10" if score is not None else "N/A — review diagnostic events"
     lines.append(f"Heuristic Quality Score: [{score_color}]{display_score}[/{score_color}]")
-    lines.append(f"[dim]q-v3-proprio · {len(scores)}/{report.num_episodes} episodes scored; not a task-success grade[/dim]")
+    lines.append(f"[dim]q-v4-proprio · {len(scores)}/{report.num_episodes} episodes scored; not a task-success grade[/dim]")
     lines.append("")
 
     # Subscores with bar visualization

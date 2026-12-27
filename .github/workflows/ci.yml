@@ -46,11 +46,11 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: pip
       - name: Install quality test dependencies
-        run: pip install -e ".[dev,catalog,hub,lerobot,video,visualize,zarr]"
+        run: pip install -e ".[dev,catalog,hub,lerobot,video,visualize,zarr,hdf5]"
       - name: Run quality, viewer, reader, filter, and catalog tests
         run: >-
           pytest --no-cov -q
-          tests/test_quality.py tests/test_proprio_diagnostics.py
+          tests/test_quality.py tests/test_proprio_diagnostics.py tests/test_validation.py tests/test_hdf5.py
           tests/test_quality_parallel.py tests/test_quality_visualize.py
           tests/test_video_quality.py tests/test_video_motion.py tests/test_video_integrity.py
           tests/test_filter.py tests/test_filter_video.py
