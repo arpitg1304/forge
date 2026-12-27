@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "reviewer": "One AI reviewer. Provisional visual estimates, separate from OBJ-06. No independent human labels.",
+  "sources": {
+    "droid_100": {
+      "repo": "lerobot/droid_100",
+      "revision": "87301a2d2e99340e2010c9ef0f1d8e780b08aaf9",
+      "fps": 15,
+      "size": [
+        320,
+        180
+      ],
+      "files": {
+        "videos/observation.images.exterior_image_1_left/chunk-000/file-000.mp4": "6ef76cd3ee4b7da229339ff9d4cec03c05b750ce5857f8c0cfc38747815be3d3",
+        "videos/observation.images.exterior_image_2_left/chunk-000/file-000.mp4": "92d4ed033f667ba871ef742338be1a2ebcd3405aa4121b7441afcf2d657f62da",
+        "videos/observation.images.wrist_image_left/chunk-000/file-000.mp4": "ca8e4e013dbfd46b5a6c89df299aa806385e1ccd7733d88057a331085ab663bf"
+      }
+    },
+    "aloha_mobile_shrimp": {
+      "repo": "lerobot/aloha_mobile_shrimp",
+      "revision": "6e828202059d2cc204b61ff968c232d202127a34",
+      "fps": 50,
+      "size": [
+        640,
+        480
+      ],
+      "files": {
+        "videos/observation.images.cam_high/chunk-000/file-000.mp4": "d823b996d2012a3f72dbf6f4aaa70b0a424208091510df5cced8e8bcd8c12af8",
+        "videos/observation.images.cam_high/chunk-000/file-001.mp4": "6b980f1f11ed99077e3d68f2d44dfa242c8bd650e512486dacc160ab3cb729da",
+        "videos/observation.images.cam_high/chunk-000/file-002.mp4": "846450c76f91908e41e8dd8af20f540c6ba5a073112770704246b8017fd709d1"
+      }
+    },
+    "aloha_mobile_cabinet": {
+      "repo": "lerobot/aloha_mobile_cabinet",
+      "revision": "7a752b39f7e69de7e38aee485a6bab07528a061a",
+      "fps": 50,
+      "size": [
+        640,
+        480
+      ],
+      "files": {
+        "videos/observation.images.cam_high/chunk-000/file-000.mp4": "e84dd244d0fdf4176794202f705cfa6504741bb75bd04d1c3f7e8a9066bfa1d3"
+      }
+    },
+    "aloha_static_coffee": {
+      "repo": "lerobot/aloha_static_coffee",
+      "revision": "b144896feb1f37398a862927b22cd3abdf005a6b",
+      "fps": 50,
+      "size": [
+        640,
+        480
+      ],
+      "files": {
+        "videos/observation.images.cam_high/chunk-000/file-000.mp4": "ee637bd6e56353ecc762bc7408f76c430674b0536e5a0a2eb51bf4e3640942f0"
+      }
+    }
+  },
+  "clips": [
+    {"dataset": "droid_100", "episode": 0, "camera": "observation.images.exterior_image_1_left", "start": 51, "stop": 87, "split": "new_droid", "scene": "droid-0", "gripper": [144, 45, 181, 87], "targets": [{"name": "White marker", "box": [150, 78, 182, 98], "label": "onset", "frame": 75, "kind": "rigid"}, {"name": "Metal cup", "box": [186, 64, 212, 91], "label": "none", "frame": null, "kind": "paired_neighbor"}]},
+    {"dataset": "droid_100", "episode": 1, "camera": "observation.images.exterior_image_1_left", "start": 60, "stop": 96, "split": "new_droid", "scene": "droid-1", "gripper": [163, 110, 188, 154], "targets": [{"name": "Orange cup", "box": [144, 111, 161, 137], "label": "none", "frame": null, "kind": "paired_neighbor"}, {"name": "Purple item beside sink", "box": [172, 143, 197, 158], "label": "onset", "frame": 85, "kind": "rigid"}]},
+    {"dataset": "droid_100", "episode": 2, "camera": "observation.images.exterior_image_1_left", "start": 67, "stop": 103, "split": "new_droid", "scene": "droid-2", "gripper": [151, 114, 190, 168], "targets": [{"name": "Green packet under jaws", "box": [157, 142, 195, 176], "label": "unclear", "frame": null, "kind": "soft", "reason": "Overlapping packets and the fingers hide which packet starts to travel."}]},
+    {"dataset": "droid_100", "episode": 3, "camera": "observation.images.exterior_image_1_left", "start": 63, "stop": 99, "split": "new_droid", "scene": "droid-3", "gripper": [176, 106, 205, 148], "targets": [{"name": "Yellow ball", "box": [149, 120, 164, 136], "label": "none", "frame": null, "kind": "paired_neighbor"}, {"name": "Blue packet", "box": [179, 139, 209, 157], "label": "onset", "frame": 80, "kind": "soft"}]},
+    {"dataset": "droid_100", "episode": 4, "camera": "observation.images.exterior_image_2_left", "start": 53, "stop": 89, "split": "new_droid", "scene": "droid-4", "gripper": [156, 60, 204, 96], "targets": [{"name": "Red marker in mug", "box": [176, 101, 191, 118], "label": "none", "frame": null, "kind": "close"}]},
+    {"dataset": "droid_100", "episode": 5, "camera": "observation.images.exterior_image_2_left", "start": 40, "stop": 76, "split": "new_droid", "scene": "droid-5", "gripper": [46, 78, 87, 124], "targets": [{"name": "Green block", "box": [77, 97, 94, 115], "label": "unclear", "frame": null, "kind": "slip", "reason": "Block shifts with the jaws and slips away. Brief sliding versus sustained travel is ambiguous."}]},
+    {"dataset": "droid_100", "episode": 6, "camera": "observation.images.exterior_image_2_left", "start": 89, "stop": 125, "split": "new_droid", "scene": "droid-6", "gripper": [148, 78, 192, 130], "targets": [{"name": "Teal marker in bowl", "box": [148, 109, 185, 138], "label": "onset", "frame": 115, "kind": "rigid"}, {"name": "White bowl", "box": [134, 103, 198, 141], "label": "none", "frame": null, "kind": "paired_neighbor"}]},
+    {"dataset": "droid_100", "episode": 7, "camera": "observation.images.exterior_image_1_left", "start": 121, "stop": 157, "split": "new_droid", "scene": "droid-7", "gripper": [186, 93, 239, 132], "targets": [{"name": "Green block", "box": [169, 110, 187, 124], "label": "none", "frame": null, "kind": "paired_neighbor"}, {"name": "Red block", "box": [199, 123, 213, 143], "label": "onset", "frame": 146, "kind": "rigid"}]},
+    {"dataset": "droid_100", "episode": 8, "camera": "observation.images.exterior_image_1_left", "start": 43, "stop": 79, "split": "new_droid", "scene": "droid-8", "gripper": [183, 38, 222, 78], "targets": [{"name": "Orange piece", "box": [188, 78, 206, 95], "label": "onset", "frame": 63, "kind": "rigid"}, {"name": "Blue cup", "box": [210, 104, 249, 157], "label": "none", "frame": null, "kind": "paired_neighbor"}]},
+    {"dataset": "droid_100", "episode": 9, "camera": "observation.images.exterior_image_2_left", "start": 123, "stop": 159, "split": "new_droid", "scene": "droid-9", "gripper": [173, 105, 216, 150], "targets": [{"name": "Black object", "box": [168, 139, 193, 159], "label": "none", "frame": null, "kind": "paired_neighbor"}, {"name": "Yellow block", "box": [191, 133, 210, 154], "label": "onset", "frame": 142, "kind": "rigid"}]},
+    {"dataset": "aloha_mobile_shrimp", "episode": 8, "camera": "observation.images.cam_high", "start": 90, "stop": 210, "split": "new_shrimp", "scene": "shrimp-setup", "gripper": [409, 211, 559, 281], "targets": [{"name": "Oil pitcher", "box": [359, 181, 425, 336], "label": "onset", "frame": 169, "kind": "rigid"}, {"name": "Orange bowl", "box": [422, 289, 580, 380], "label": "none", "frame": null, "kind": "paired_neighbor"}]},
+    {"dataset": "aloha_mobile_shrimp", "episode": 9, "camera": "observation.images.cam_high", "start": 110, "stop": 230, "split": "new_shrimp", "scene": "shrimp-setup", "gripper": [439, 215, 589, 285], "targets": [{"name": "Orange bowl", "box": [456, 293, 614, 384], "label": "none", "frame": null, "kind": "paired_neighbor"}, {"name": "Oil pitcher", "box": [388, 185, 454, 340], "label": "onset", "frame": 182, "kind": "rigid"}]},
+    {"dataset": "aloha_mobile_shrimp", "episode": 10, "camera": "observation.images.cam_high", "start": 225, "stop": 345, "split": "new_shrimp", "scene": "shrimp-setup", "gripper": [437, 209, 587, 279], "targets": [{"name": "Oil pitcher", "box": [395, 179, 461, 334], "label": "onset", "frame": 301, "kind": "rigid"}, {"name": "Orange bowl", "box": [475, 287, 633, 378], "label": "none", "frame": null, "kind": "paired_neighbor"}]},
+    {"dataset": "aloha_mobile_shrimp", "episode": 11, "camera": "observation.images.cam_high", "start": 120, "stop": 240, "split": "new_shrimp", "scene": "shrimp-setup", "gripper": [435, 214, 585, 284], "targets": [{"name": "Orange bowl", "box": [463, 292, 621, 383], "label": "none", "frame": null, "kind": "paired_neighbor"}, {"name": "Oil pitcher", "box": [386, 184, 452, 339], "label": "onset", "frame": 183, "kind": "rigid"}]},
+    {"dataset": "aloha_mobile_shrimp", "episode": 12, "camera": "observation.images.cam_high", "start": 150, "stop": 270, "split": "new_shrimp", "scene": "shrimp-setup", "gripper": [414, 215, 564, 285], "targets": [{"name": "Oil pitcher", "box": [379, 185, 445, 340], "label": "onset", "frame": 237, "kind": "rigid"}, {"name": "Orange bowl", "box": [450, 293, 608, 384], "label": "none", "frame": null, "kind": "paired_neighbor"}]},
+    {"dataset": "aloha_mobile_shrimp", "episode": 13, "camera": "observation.images.cam_high", "start": 155, "stop": 275, "split": "new_shrimp", "scene": "shrimp-setup", "gripper": [420, 212, 570, 282], "targets": [{"name": "Orange bowl", "box": [438, 290, 596, 381], "label": "none", "frame": null, "kind": "paired_neighbor"}, {"name": "Oil pitcher", "box": [375, 182, 441, 337], "label": "onset", "frame": 235, "kind": "rigid"}]},
+    {"dataset": "aloha_mobile_cabinet", "episode": 20, "camera": "observation.images.cam_high", "start": 700, "stop": 820, "split": "new_cabinet", "scene": "cabinet-setup", "gripper": [61, 163, 175, 299], "targets": [{"name": "Cooking pot", "box": [173, 166, 405, 353], "label": "onset", "frame": 781, "kind": "rigid"}, {"name": "Wall outlet", "box": [256, 61, 326, 141], "label": "none", "frame": null, "kind": "paired_neighbor"}]},
+    {"dataset": "aloha_mobile_cabinet", "episode": 21, "camera": "observation.images.cam_high", "start": 590, "stop": 710, "split": "new_cabinet", "scene": "cabinet-setup", "gripper": [87, 175, 207, 317], "targets": [{"name": "Wall outlet", "box": [279, 61, 349, 141], "label": "none", "frame": null, "kind": "paired_neighbor"}, {"name": "Cooking pot", "box": [206, 171, 447, 363], "label": "onset", "frame": 654, "kind": "rigid"}]},
+    {"dataset": "aloha_mobile_cabinet", "episode": 22, "camera": "observation.images.cam_high", "start": 635, "stop": 755, "split": "new_cabinet", "scene": "cabinet-setup", "gripper": [75, 166, 193, 326], "targets": [{"name": "Cooking pot", "box": [177, 172, 417, 366], "label": "onset", "frame": 703, "kind": "rigid"}, {"name": "Wall outlet", "box": [246, 61, 316, 141], "label": "none", "frame": null, "kind": "paired_neighbor"}]},
+    {"dataset": "aloha_mobile_cabinet", "episode": 23, "camera": "observation.images.cam_high", "start": 650, "stop": 770, "split": "new_cabinet", "scene": "cabinet-setup", "gripper": [95, 205, 237, 343], "targets": [{"name": "Wall outlet", "box": [326, 61, 396, 141], "label": "none", "frame": null, "kind": "paired_neighbor"}, {"name": "Cooking pot", "box": [252, 216, 460, 383], "label": "onset", "frame": 728, "kind": "rigid"}]},
+    {"dataset": "aloha_mobile_cabinet", "episode": 24, "camera": "observation.images.cam_high", "start": 570, "stop": 690, "split": "new_cabinet", "scene": "cabinet-setup", "gripper": [86, 186, 207, 314], "targets": [{"name": "Shallow steel pan", "box": [196, 215, 424, 330], "label": "onset", "frame": 643, "kind": "rigid"}, {"name": "Wall outlet", "box": [289, 61, 359, 141], "label": "none", "frame": null, "kind": "paired_neighbor"}]},
+    {"dataset": "aloha_mobile_cabinet", "episode": 25, "camera": "observation.images.cam_high", "start": 565, "stop": 685, "split": "new_cabinet", "scene": "cabinet-setup", "gripper": [71, 197, 204, 318], "targets": [{"name": "Wall outlet", "box": [346, 61, 416, 141], "label": "none", "frame": null, "kind": "paired_neighbor"}, {"name": "Shallow steel pan", "box": [194, 212, 420, 331], "label": "onset", "frame": 633, "kind": "rigid"}]},
+    {"dataset": "aloha_static_coffee", "episode": 20, "camera": "observation.images.cam_high", "start": 135, "stop": 255, "split": "new_coffee", "scene": "coffee-setup", "gripper": [187, 280, 289, 399], "targets": [{"name": "Coffee pod", "box": [276, 338, 320, 382], "label": "none", "frame": null, "kind": "close"}]},
+    {"dataset": "aloha_static_coffee", "episode": 21, "camera": "observation.images.cam_high", "start": 135, "stop": 255, "split": "new_coffee", "scene": "coffee-setup", "gripper": [208, 282, 310, 401], "targets": [{"name": "Coffee pod", "box": [297, 340, 341, 384], "label": "none", "frame": null, "kind": "close"}]},
+    {"dataset": "aloha_static_coffee", "episode": 22, "camera": "observation.images.cam_high", "start": 135, "stop": 255, "split": "new_coffee", "scene": "coffee-setup", "gripper": [235, 286, 337, 405], "targets": [{"name": "Coffee pod", "box": [324, 344, 368, 388], "label": "onset", "frame": 228, "kind": "rigid"}, {"name": "Metal drip tray", "box": [253, 114, 395, 203], "label": "none", "frame": null, "kind": "paired_neighbor"}]},
+    {"dataset": "aloha_static_coffee", "episode": 23, "camera": "observation.images.cam_high", "start": 135, "stop": 255, "split": "new_coffee", "scene": "coffee-setup", "gripper": [157, 264, 259, 383], "targets": [{"name": "Coffee pod", "box": [246, 322, 290, 366], "label": "unclear", "frame": null, "kind": "close", "reason": "Small drift during closure is difficult to distinguish from a nudge."}]},
+    {"dataset": "aloha_static_coffee", "episode": 24, "camera": "observation.images.cam_high", "start": 135, "stop": 255, "split": "new_coffee", "scene": "coffee-setup", "gripper": [258, 284, 360, 403], "targets": [{"name": "Coffee pod", "box": [347, 342, 391, 386], "label": "onset", "frame": 226, "kind": "rigid"}, {"name": "Metal drip tray", "box": [253, 114, 395, 203], "label": "none", "frame": null, "kind": "paired_neighbor"}]},
+    {"dataset": "aloha_static_coffee", "episode": 25, "camera": "observation.images.cam_high", "start": 135, "stop": 255, "split": "new_coffee", "scene": "coffee-setup", "gripper": [164, 267, 266, 386], "targets": [{"name": "Coffee pod", "box": [253, 325, 297, 369], "label": "unclear", "frame": null, "kind": "close", "reason": "Small drift during closure is difficult to distinguish from a nudge."}]},
+    {"dataset": "aloha_static_coffee", "episode": 26, "camera": "observation.images.cam_high", "start": 280, "stop": 400, "split": "new_coffee", "scene": "coffee-setup", "gripper": [167, 256, 269, 375], "targets": [{"name": "Coffee pod", "box": [256, 314, 300, 358], "label": "onset", "frame": 376, "kind": "rigid"}, {"name": "Metal drip tray", "box": [253, 114, 395, 203], "label": "none", "frame": null, "kind": "paired_neighbor"}]},
+    {"dataset": "aloha_static_coffee", "episode": 27, "camera": "observation.images.cam_high", "start": 280, "stop": 400, "split": "new_coffee", "scene": "coffee-setup", "gripper": [175, 256, 277, 375], "targets": [{"name": "Metal drip tray", "box": [253, 114, 395, 203], "label": "none", "frame": null, "kind": "paired_neighbor"}, {"name": "Coffee pod", "box": [264, 314, 308, 358], "label": "onset", "frame": 371, "kind": "rigid"}]},
+    {"dataset": "aloha_static_coffee", "episode": 28, "camera": "observation.images.cam_high", "start": 280, "stop": 400, "split": "new_coffee", "scene": "coffee-setup", "gripper": [193, 246, 295, 365], "targets": [{"name": "Coffee pod", "box": [282, 304, 326, 348], "label": "none", "frame": null, "kind": "hold"}]},
+    {"dataset": "aloha_static_coffee", "episode": 29, "camera": "observation.images.cam_high", "start": 280, "stop": 400, "split": "new_coffee", "scene": "coffee-setup", "gripper": [165, 246, 267, 365], "targets": [{"name": "Metal drip tray", "box": [253, 114, 395, 203], "label": "none", "frame": null, "kind": "paired_neighbor"}, {"name": "Coffee pod", "box": [254, 304, 298, 348], "label": "onset", "frame": 365, "kind": "rigid"}]},
+    {"dataset": "aloha_static_coffee", "episode": 30, "camera": "observation.images.cam_high", "start": 280, "stop": 400, "split": "new_coffee", "scene": "coffee-setup", "gripper": [183, 242, 285, 361], "targets": [{"name": "Coffee pod", "box": [272, 300, 316, 344], "label": "onset", "frame": 358, "kind": "rigid"}, {"name": "Metal drip tray", "box": [253, 114, 395, 203], "label": "none", "frame": null, "kind": "paired_neighbor"}]},
+    {"dataset": "aloha_static_coffee", "episode": 31, "camera": "observation.images.cam_high", "start": 280, "stop": 400, "split": "new_coffee", "scene": "coffee-setup", "gripper": [197, 240, 299, 359], "targets": [{"name": "Metal drip tray", "box": [253, 114, 395, 203], "label": "none", "frame": null, "kind": "paired_neighbor"}, {"name": "Coffee pod", "box": [286, 298, 330, 342], "label": "onset", "frame": 346, "kind": "rigid"}]}
+  ]
+}

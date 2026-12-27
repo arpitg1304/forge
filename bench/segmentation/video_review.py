@@ -13,8 +13,13 @@ from .metrics import match
 
 
 def atlas(path):
-    frames = np.load(path)
-    h, w = frames.shape[1:3]
+    return frame_atlas(np.load(path))
+
+
+def frame_atlas(frames):
+    if not len(frames) or len(frames) % 10:
+        raise ValueError("Expected complete rows of ten samples")
+    h, w = frames[0].shape[:2]
     width = 384
     height = round(h * width / w)
     grid = Image.new("RGB", (width * 10, height * (len(frames) // 10)))
@@ -67,6 +72,10 @@ def build(root, out):
         groups=payload,
         rates={k: v["images_per_second"] for k, v in report["timing"].items()},
     )
+    render(info, out)
+
+
+def render(info, out):
     html = Path(__file__).with_name("video_review.html").read_text()
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(

@@ -75,34 +75,54 @@ canvas{width:100%;border-radius:6px;margin-top:5px;display:block}
 <script>
 const data=/*PAYLOAD*/;
 const $=id=>document.getElementById(id), clip=$('clip'), step=$('step');
-const labels={difference:'Pixel difference',flow:'Optical flow',residual:'Residual flow','dinov2-small':'DINOv2 Small','dinov2-base':'DINOv2 Base','dinov2-large':'DINOv2 Large','siglip-so400m':'SigLIP SO400M',proprio:'Proprioception',fusion:'Fusion'};
+const coffee=!!data.groups.coffee, fps=data.fps??5, span=data.span??1;
+const labels=data.labels??{difference:'Pixel difference',flow:'Optical flow',residual:'Residual flow','dinov2-small':'DINOv2 Small','dinov2-base':'DINOv2 Base','dinov2-large':'DINOv2 Large','siglip-so400m':'SigLIP SO400M',proprio:'Proprioception',fusion:'Fusion'};
 let group,method,view,events,image,timer,choice;
 function stop(){clearInterval(timer);timer=null;$('play').textContent='Play'}
 function show(i){
   step.value=Math.min(+step.max,Math.max(0,i));i=+step.value;
-  const count=+step.max+2,t=i/5;
+  const count=+step.max+1+span,t=i/fps;
   for(const [k,id] of ['first','second'].entries()){
-    const n=i+k,c=$(id);
-    $(k?'after':'before').textContent=(k?'After':'Before')+' · '+(n/5).toFixed(2)+' s';
+    const n=i+k*span,c=$(id);
+    $(k?'after':'before').textContent=(coffee?'Frame '+(n+data.start):(k?'After':'Before'))+' · '+(n/fps).toFixed(2)+' s';
     if(image.complete && image.naturalWidth){
       c.width=image.naturalWidth/10;c.height=image.naturalHeight/(count/10);
-      c.getContext('2d').drawImage(image,(n%10)*c.width,Math.floor(n/10)*c.height,c.width,c.height,0,0,c.width,c.height)
+      const ctx=c.getContext('2d');
+      ctx.save();
+      if(coffee && $('zoom').checked){
+        const [x,y]=view.boxes.pod;
+        // Use the same crop for both samples so camera-relative motion stays visible.
+        ctx.scale(2,2);
+        ctx.translate(-(x-139)*c.width/640,-Math.min(y-99,240)*c.height/480);
+      }
+      ctx.drawImage(image,(n%10)*c.width,Math.floor(n/10)*c.height,c.width,c.height,0,0,c.width,c.height);
+      if(view.tracks && $('overlay').checked){
+        ctx.scale(c.width/640,c.height/480);ctx.lineWidth=2;
+        for(const [key,box] of Object.entries(view.boxes)){
+          const pos=view.tracks.xy[key][n];
+          if(!pos)continue;
+          const w=box[2]-box[0],h=box[3]-box[1];
+          ctx.strokeStyle=key==='pod'?'#ffb338':'#00c6bb';
+          ctx.strokeRect(pos[0]-w/2,pos[1]-h/2,w,h);
+        }
+      }
+      ctx.restore();
     }
   }
-  const feature=group.limits[method]!=null?method:group.selected;
-  const scores=view.scores[feature],limit=group.limits[feature],max=Math.max(...scores,limit);
-  $('pair').textContent=(method===feature?'':'Context · ')+labels[feature]+'   '+scores[i].toPrecision(4)+'   /   threshold '+limit.toPrecision(4);
-  const x=s=>90+595*s/(count/5),y=v=>77-67*v/max;
-  let svg='<rect x="'+x(t)+'" y="6" width="'+(595/count)+'" height="127" fill="#294455"/>';
-  for(let n=0;n<count/5;n+=2)svg+='<text x="'+x(n)+'" y="145" fill="#94afc1" font-size="11">'+n+'s</text>';
-  svg+='<path stroke="#f7b269" stroke-dasharray="4 3" d="M90 '+y(limit)+'h595"/><polyline fill="none" stroke="#adbbfb" stroke-width="2" points="'+scores.map((v,k)=>x((k+.5)/5)+','+y(v)).join(' ')+'"/>';
-  svg+='<circle fill="white" r="4" cx="'+x(t+.1)+'" cy="'+y(scores[i])+'"/>';
+  const feature=coffee||group.limits[method]!=null?method:group.selected;
+  const scores=view.scores[feature],limit=group.limits[feature],max=Math.max(...scores,limit,1e-9);
+  $('pair').textContent=(method===feature?'':'Context · ')+labels[feature]+'   '+scores[i].toPrecision(4)+'   /   threshold '+(limit?.toPrecision(4)??'unavailable');
+  const x=s=>90+595*s/(count/fps),y=v=>77-67*v/max;
+  let svg='<rect x="'+x(t)+'" y="6" width="'+(595*span/count)+'" height="127" fill="#294455"/>';
+  for(let n=0;n<count/fps;n+=(coffee ? 0.5 : 2))svg+='<text x="'+x(n)+'" y="145" fill="#94afc1" font-size="11">'+n+'s</text>';
+  svg+='<path stroke="#f7b269" stroke-dasharray="4 3" d="M90 '+y(limit)+'h595"/><polyline fill="none" stroke="#adbbfb" stroke-width="2" points="'+scores.map((v,k)=>x((k+(coffee?0:.5))/fps)+','+y(v)).join(' ')+'"/>';
+  svg+='<circle fill="white" r="4" cx="'+x(t+(coffee?0:.1))+'" cy="'+y(scores[i])+'"/>';
   ['Reference','Proposal'].forEach((key,k)=>{
     const row=95+k*25;
     svg+='<text font-size="12" fill="#b1c6d8" x="1" y="'+(row+4)+'">'+key+'</text><path stroke="#3c576b" d="M90 '+row+'h595"/>';
     events.forEach(([a,b],j)=>{
       const v=k?b:a;
-      if(v!=null)svg+='<circle cx="'+x(v)+'" cy="'+row+'" r="'+(choice===j?6:4)+'" fill="'+(a==null?'#ffb364':b==null?'#fe8894':'#6ee4ca')+'" stroke="'+(choice===j?'white':'none')+'"/>'
+      if(v!=null)svg+='<circle cx="'+x(v)+'" cy="'+row+'" r="'+(choice===j?6:4)+'" fill="'+(view.reason?'#94afc1':a==null?'#ffb364':b==null?'#fe8894':'#6ee4ca')+'" stroke="'+(choice===j?'white':'none')+'"/>'
     });
   });
   $('graph').innerHTML=svg;
@@ -112,12 +132,16 @@ function jump(j){
   [...$('events').children].forEach((el,n)=>el.setAttribute('aria-pressed',j===n));
   const [a,b]=events[j],fmt=t=>t==null?'—':t.toFixed(3)+' s';
   $('state').textContent='Reference '+fmt(a)+'   ·   Proposal '+fmt(b)+'   ·   '+(a==null?'Extra proposal':b==null?'Missed reference':Math.round((b-a)*1000)+' ms relative to the estimate');
-  show(Math.floor((b??a)*5+1e-5))
+  if(view.reason)$('state').textContent='Unscored · '+view.reason;
+  show(Math.floor((b??a)*fps+1e-5))
 }
 function select(name){
   stop();method=name;events=view.events[name];choice=-1;
   const metric=group.metrics[name];
-  $('stats').textContent=labels[name]+' · '+metric.tp+' matched, '+metric.fp+' extra, '+metric.fn+' missed. Precision '+(metric.precision?.toFixed(3)??'—')+' · Recall '+metric.recall?.toFixed(3)+'. F1 interval '+metric.ci.map(x=>x.toFixed(3)).join('–')+'.';
+  const summary=labels[name]+' · '+metric.tp+' matched, '+metric.fp+' extra, '+metric.fn+' missed. ';
+  $('stats').textContent=summary+(coffee
+    ? metric.alarms+' of '+metric.negatives+' negatives flagged.'+(name==='residual'?'':' Lost tracks · '+metric.losses+'.')
+    : 'Precision '+(metric.precision?.toFixed(3)??'—')+' · Recall '+metric.recall?.toFixed(3)+'. F1 interval '+metric.ci.map(x=>x.toFixed(3)).join('–')+'.');
   for(const el of $('methods').querySelectorAll('button')){
     el.setAttribute('aria-pressed',el.dataset.name===name);
     el.closest('tr').classList.toggle('chosen',el.dataset.name===name)
@@ -125,23 +149,24 @@ function select(name){
   $('events').replaceChildren();
   events.forEach(([a,b],i)=>{
     const el=document.createElement('button');
-    el.textContent=(b??a).toFixed(2)+' s';el.className=a==null?'extra':b==null?'miss':'hit';
+    el.textContent=coffee?(a==null?'Proposal ':b==null?'Reference ':'Match ')+Math.round(data.start+(b??a)*fps):(b??a).toFixed(2)+' s';el.className=view.reason?'':a==null?'extra':b==null?'miss':'hit';
     el.onclick=()=>jump(i);$('events').append(el)
   });
-  if(events.length)jump(Math.max(0,events.findIndex(([a,b])=>a!=null&&b!=null)));else{$('state').textContent='No events';show(0)}
+  if(events.length)jump(Math.max(0,events.findIndex(([a,b])=>a!=null&&b!=null)));else{$('state').textContent=view.reason?'Unscored · '+view.reason:coffee?'No reference or proposal':'No events';show(0)}
 }
 function load(){
   view=group.clips[+clip.value];
   image=new Image();image.onload=()=>show(+step.value);
-  image.src='data:image/webp;base64,'+view.media;step.max=view.scores.flow.length-1;
+  image.src='data:image/webp;base64,'+view.media;step.max=view.scores[group.selected].length-span;
   select(method)
 }
 function choose(name){
   group=data.groups[name];method=group.selected;
   document.querySelectorAll('[data-group]').forEach(el=>el.setAttribute('aria-pressed',el.dataset.group===name));
-  $('caption').textContent=group.metrics.proprio.n+' test episodes · '+(name==='cabinet'?'Jaw peaks, both arms':'Movement and pause starts')+'. Fusion uses '+labels[method]+', selected on separate clips.';
+  $('caption').textContent=coffee?group.metrics.shared.n+' scored episodes · '+group.clips.filter(v=>v.reason).length+' unclear clips excluded':group.metrics.proprio.n+' test episodes · '+(name==='cabinet'?'Jaw peaks, both arms':'Movement and pause starts')+'. Fusion uses '+labels[method]+', selected on separate clips.';
   clip.replaceChildren();
   group.clips.forEach((v,i)=>clip.add(new Option('Ep '+v.key.replace('-cam_', ' · ').replace('-exterior_image_1_left',' · exterior').replace('-wrist_image_left',' · wrist').replace('_wrist',' wrist'),i)));
+  if(coffee)clip.selectedIndex=Math.max(0,group.clips.findIndex(v=>v.events.shared.some(([a,b])=>a!=null&&b!=null)));
   $('methods').replaceChildren();
   for(const [key,label] of Object.entries(labels)){
     const row=$('methods').insertRow(),el=document.createElement('button');
@@ -154,8 +179,23 @@ function choose(name){
 for(const button of document.querySelectorAll('[data-group]'))button.onclick=()=>choose(button.dataset.group);
 clip.onchange=load;step.oninput=()=>{stop();show(+step.value)};
 $('prev').onclick=()=>{stop();show(+step.value-1)};$('next').onclick=()=>{stop();show(+step.value+1)};
-$('graph').onclick=e=>{stop();const r=$('graph').getBoundingClientRect();show(Math.floor(((e.clientX-r.left)*700/r.width-90)/595*(+step.max+2)))};
-$('play').onclick=()=>{if(timer)return stop();if(+step.value===+step.max)show(0);$('play').textContent='Pause';timer=setInterval(()=>+step.value===+step.max?stop():show(+step.value+1),200)};
-$('device').textContent=data.device;
-choose('cabinet')
+$('graph').onclick=e=>{stop();const r=$('graph').getBoundingClientRect();show(Math.floor(((e.clientX-r.left)*700/r.width-90)/595*(+step.max+1+span)))};
+$('play').onclick=()=>{if(timer)return stop();if(+step.value===+step.max)show(0);$('play').textContent='Pause';timer=setInterval(()=>+step.value===+step.max?stop():show(+step.value+1),1000/fps)};
+if(coffee){
+  document.title='Forge · Coffee pod transport';
+  document.querySelector('h1').textContent='When does the pod move with the gripper?';
+  document.querySelector('p').textContent='Compare the start and end of a 160 ms interval. Step one frame at a time or select a proposal to inspect its timing.';
+  document.querySelectorAll('[data-group]').forEach(el=>el.remove());
+  const toggle=document.createElement('label');
+  toggle.innerHTML='<input type="checkbox" checked id="overlay"> Show two-box tracks · pod in amber, gripper in teal';
+  const zoom=document.createElement('label');
+  zoom.innerHTML='<input type="checkbox" checked id="zoom"> Zoom in on pod';
+  clip.before(toggle,zoom);$('overlay').onchange=$('zoom').onchange=()=>show(+step.value);
+  $('units').textContent='CPU speed excludes decoding and box setup. Overlays always show the two-box run for context. A tracked box can drift during occlusion.';
+  document.querySelector('footer').textContent='ALOHA Static Coffee · cam_high · 50 Hz · frames 110–239. Times are relative to frame 110. One AI reviewer estimated visible transport. A negative applies only to this window. Unclear clips are excluded from metrics. The separate clock control scored '+data.groups.coffee.metrics.clock.f1.toFixed(3)+' F1.';
+  choose('coffee')
+}else{
+  $('device').textContent=data.device;
+  choose('cabinet')
+}
 </script></html>

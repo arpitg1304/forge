@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "reviewer": "One AI visual review with a dark-rim height check. Provisional, no independent human labels.",
+  "sources": {
+    "aloha_mobile_cabinet": {
+      "repo": "lerobot/aloha_mobile_cabinet",
+      "revision": "7a752b39f7e69de7e38aee485a6bab07528a061a",
+      "fps": 50,
+      "size": [
+        640,
+        480
+      ],
+      "files": {
+        "videos/observation.images.cam_high/chunk-000/file-000.mp4": "e84dd244d0fdf4176794202f705cfa6504741bb75bd04d1c3f7e8a9066bfa1d3"
+      }
+    }
+  },
+  "clips": [
+    {"dataset": "aloha_mobile_cabinet", "episode": 10, "camera": "observation.images.cam_high", "start": 717, "stop": 837, "split": "cabinet", "scene": "cabinet-kitchen", "gripper": [117, 156, 215, 278], "targets": [{"name": "Cooking pot", "box": [226, 162, 441, 333], "kind": "rigid", "label": "onset", "frame": 764}, {"name": "Wall outlet", "box": [330, 64, 402, 144], "kind": "fixture", "label": "none", "frame": null}]},
+    {"dataset": "aloha_mobile_cabinet", "episode": 11, "camera": "observation.images.cam_high", "start": 715, "stop": 835, "split": "cabinet", "scene": "cabinet-kitchen", "gripper": [87, 173, 191, 304], "targets": [{"name": "Wall outlet", "box": [324, 64, 396, 144], "kind": "fixture", "label": "none", "frame": null}, {"name": "Cooking pot", "box": [199, 169, 431, 352], "kind": "rigid", "label": "onset", "frame": 775}]},
+    {"dataset": "aloha_mobile_cabinet", "episode": 12, "camera": "observation.images.cam_high", "start": 715, "stop": 835, "split": "cabinet", "scene": "cabinet-kitchen", "gripper": [115, 206, 211, 331], "targets": [{"name": "Cooking pot", "box": [226, 204, 414, 348], "kind": "rigid", "label": "onset", "frame": 788}, {"name": "Wall outlet", "box": [259, 64, 331, 144], "kind": "fixture", "label": "none", "frame": null}]},
+    {"dataset": "aloha_mobile_cabinet", "episode": 13, "camera": "observation.images.cam_high", "start": 734, "stop": 854, "split": "cabinet", "scene": "cabinet-kitchen", "gripper": [128, 180, 248, 327], "targets": [{"name": "Wall outlet", "box": [283, 64, 355, 144], "kind": "fixture", "label": "none", "frame": null}, {"name": "Cooking pot", "box": [249, 178, 501, 383], "kind": "rigid", "label": "onset", "frame": 779}]},
+    {"dataset": "aloha_mobile_cabinet", "episode": 14, "camera": "observation.images.cam_high", "start": 628, "stop": 748, "split": "cabinet", "scene": "cabinet-kitchen", "gripper": [129, 168, 225, 299], "targets": [{"name": "Cooking pot", "box": [226, 170, 462, 363], "kind": "rigid", "label": "onset", "frame": 686}, {"name": "Wall outlet", "box": [216, 64, 288, 144], "kind": "fixture", "label": "none", "frame": null}]},
+    {"dataset": "aloha_mobile_cabinet", "episode": 15, "camera": "observation.images.cam_high", "start": 667, "stop": 787, "split": "cabinet", "scene": "cabinet-kitchen", "gripper": [123, 175, 203, 312], "targets": [{"name": "Wall outlet", "box": [348, 64, 420, 144], "kind": "fixture", "label": "none", "frame": null}, {"name": "Cooking pot", "box": [205, 164, 429, 345], "kind": "rigid", "label": "onset", "frame": 738}]},
+    {"dataset": "aloha_mobile_cabinet", "episode": 16, "camera": "observation.images.cam_high", "start": 697, "stop": 817, "split": "cabinet", "scene": "cabinet-kitchen", "gripper": [106, 164, 194, 296], "targets": [{"name": "Cooking pot", "box": [194, 166, 421, 349], "kind": "rigid", "label": "onset", "frame": 740}, {"name": "Wall outlet", "box": [273, 64, 345, 144], "kind": "fixture", "label": "none", "frame": null}]},
+    {"dataset": "aloha_mobile_cabinet", "episode": 17, "camera": "observation.images.cam_high", "start": 661, "stop": 781, "split": "cabinet", "scene": "cabinet-kitchen", "gripper": [113, 158, 223, 283], "targets": [{"name": "Wall outlet", "box": [314, 64, 386, 144], "kind": "fixture", "label": "none", "frame": null}, {"name": "Cooking pot", "box": [227, 171, 469, 368], "kind": "rigid", "label": "onset", "frame": 717}]},
+    {"dataset": "aloha_mobile_cabinet", "episode": 18, "camera": "observation.images.cam_high", "start": 623, "stop": 743, "split": "cabinet", "scene": "cabinet-kitchen", "gripper": [99, 168, 197, 317], "targets": [{"name": "Cooking pot", "box": [195, 175, 438, 377], "kind": "rigid", "label": "onset", "frame": 692}, {"name": "Wall outlet", "box": [337, 64, 409, 144], "kind": "fixture", "label": "none", "frame": null}]},
+    {"dataset": "aloha_mobile_cabinet", "episode": 19, "camera": "observation.images.cam_high", "start": 652, "stop": 772, "split": "cabinet", "scene": "cabinet-kitchen", "gripper": [108, 183, 213, 326], "targets": [{"name": "Wall outlet", "box": [314, 64, 386, 144], "kind": "fixture", "label": "none", "frame": null}, {"name": "Cooking pot", "box": [220, 169, 460, 362], "kind": "rigid", "label": "onset", "frame": 693}]}
+  ]
+}
