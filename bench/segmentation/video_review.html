@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forge · Video segmentation study</title>
+<style>
+*{box-sizing:border-box}
+body{max-width:1310px;margin:auto;padding:38px 32px;color:#e7f1f5;background:#081119;font:15px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header,small,th{font:600 12px/1.55 ui-monospace,monospace;letter-spacing:.7px;text-transform:uppercase;color:#9ab3c3}
+header,b{color:#6ee4ca}
+h1{font-size:clamp(29px,4vw,42px);letter-spacing:-1.7px;line-height:1.12;margin:10px 0}
+h2{font-size:18px;letter-spacing:-.3px;margin:0 0 10px}
+p,footer{color:#a7bbcc;margin:7px 0 14px}
+footer{font-size:13px;max-width:1050px;margin-top:20px}
+main{display:grid;grid-template-columns:minmax(350px, 1fr) minmax(0,1.9fr);gap:18px}
+section{padding:20px;border-radius:12px;background:#101e2a;border:1px solid #253b4a;min-width:0}
+nav,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+nav{margin:22px 0 15px}
+button,select{color:inherit;font:inherit;cursor:pointer;border:1px solid #395164;background:#192e40;border-radius:7px;padding:7px 11px;max-width:100%}
+button:hover,button:focus-visible,button[aria-pressed=true]{background:#194343;border-color:#63cdb8}
+select{margin-left:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border-bottom:1px solid #2c404e;padding:8px 3px;text-align:right}
+th:first-child,td:first-child{text-align:left}
+td button{font-size:14px;padding:4px 8px;text-align:left;width:100%;border-color:transparent;background:transparent}
+tr.chosen{color:#6ee4ca}
+.shots{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+canvas{width:100%;border-radius:6px;margin-top:5px;display:block}
+#graph{width:100%;display:block;cursor:crosshair}
+#step{flex:1;min-width:80px;accent-color:#65d7c4}
+#pair{font:13px ui-monospace,monospace;color:#d8ebff}
+#state{font-size:14px;color:#bacdd8;margin-top:12px}
+#events{display:flex;flex-wrap:wrap;gap:5px;margin:12px 0}
+#events button{font:13px ui-monospace,monospace;padding:6px 9px;border-left:3px solid #6ee4ca}
+#events .extra{border-left-color:#ffb364}
+#events .miss{border-left-color:#fe8894}
+#caption,#stats,#units{font-size:13px}
+#stats{background:#0c1720;border-radius:8px;padding:11px}
+@media(max-width:920px){main{display:flex;flex-direction:column}section:last-child{order:-1}body{padding:18px}section{padding:13px}select{margin:0}nav{gap:6px}th,td{padding:6px 1px}}
+</style>
+<header>Forge &nbsp; / &nbsp; Video segmentation &nbsp; · &nbsp; Local experiment</header>
+<h1>What triggered this boundary?</h1>
+<p>Compare two consecutive camera samples. Pick an event or drag the playhead to see the change score for that pair.</p>
+<nav>
+<button data-group="cabinet">Cabinet · wrists</button>
+<button data-group="wrist">DROID · wrist</button>
+<button data-group="exterior">DROID · exterior</button>
+<select id="clip" aria-label="Camera window"></select>
+</nav>
+<main>
+<section>
+<h2>Evaluation at ±250 ms</h2>
+<p id="caption"></p>
+<table><thead><tr><th>Method</th><th>F1</th><th>Images/s</th></tr></thead><tbody id="methods"></tbody></table>
+<p id="stats"></p>
+<p id="units">Speed covers feature extraction from decoded RGB. Pixel methods run on CPU and encoders on <span id="device"></span>. No decoding or model loading is timed.</p>
+</section>
+<section>
+<div class="shots">
+<div><small id="before"></small><canvas id="first"></canvas></div>
+<div><small id="after"></small><canvas id="second"></canvas></div>
+</div>
+<div class="row" style="margin:12px 0">
+<button id="prev" aria-label="Previous pair">←</button><button id="play">Play</button><button id="next" aria-label="Next pair">→</button>
+<input type="range" min="0" step="1" value="0" id="step" aria-label="Image pair">
+</div>
+<div id="pair"></div>
+<svg id="graph" viewBox="0 0 700 146" aria-label="Change score and event times"></svg>
+<small>Events · matched in green, extra in amber, missed in red</small>
+<div id="events"></div>
+<div id="state" aria-live="polite"></div>
+</section>
+</main>
+<footer>Video estimates came from a single AI review of 5 Hz samples. Cabinet targets are gripper excursions by arm. DROID targets are movement and pause starts. Direction is ignored. The first and last 0.4 seconds are excluded from scoring. DROID’s two views share the same five test episodes. Fusion keeps one-to-one agreements within 400 ms and averages their times. All images come from local LeRobot Mobile ALOHA Cabinet and DROID 100 snapshots.</footer>
+<script>
+const data=/*PAYLOAD*/;
+const $=id=>document.getElementById(id), clip=$('clip'), step=$('step');
+const labels={difference:'Pixel difference',flow:'Optical flow',residual:'Residual flow','dinov2-small':'DINOv2 Small','dinov2-base':'DINOv2 Base','dinov2-large':'DINOv2 Large','siglip-so400m':'SigLIP SO400M',proprio:'Proprioception',fusion:'Fusion'};
+let group,method,view,events,image,timer,choice;
+function stop(){clearInterval(timer);timer=null;$('play').textContent='Play'}
+function show(i){
+  step.value=Math.min(+step.max,Math.max(0,i));i=+step.value;
+  const count=+step.max+2,t=i/5;
+  for(const [k,id] of ['first','second'].entries()){
+    const n=i+k,c=$(id);
+    $(k?'after':'before').textContent=(k?'After':'Before')+' · '+(n/5).toFixed(2)+' s';
+    if(image.complete && image.naturalWidth){
+      c.width=image.naturalWidth/10;c.height=image.naturalHeight/(count/10);
+      c.getContext('2d').drawImage(image,(n%10)*c.width,Math.floor(n/10)*c.height,c.width,c.height,0,0,c.width,c.height)
+    }
+  }
+  const feature=group.limits[method]!=null?method:group.selected;
+  const scores=view.scores[feature],limit=group.limits[feature],max=Math.max(...scores,limit);
+  $('pair').textContent=(method===feature?'':'Context · ')+labels[feature]+'   '+scores[i].toPrecision(4)+'   /   threshold '+limit.toPrecision(4);
+  const x=s=>90+595*s/(count/5),y=v=>77-67*v/max;
+  let svg='<rect x="'+x(t)+'" y="6" width="'+(595/count)+'" height="127" fill="#294455"/>';
+  for(let n=0;n<count/5;n+=2)svg+='<text x="'+x(n)+'" y="145" fill="#94afc1" font-size="11">'+n+'s</text>';
+  svg+='<path stroke="#f7b269" stroke-dasharray="4 3" d="M90 '+y(limit)+'h595"/><polyline fill="none" stroke="#adbbfb" stroke-width="2" points="'+scores.map((v,k)=>x((k+.5)/5)+','+y(v)).join(' ')+'"/>';
+  svg+='<circle fill="white" r="4" cx="'+x(t+.1)+'" cy="'+y(scores[i])+'"/>';
+  ['Reference','Proposal'].forEach((key,k)=>{
+    const row=95+k*25;
+    svg+='<text font-size="12" fill="#b1c6d8" x="1" y="'+(row+4)+'">'+key+'</text><path stroke="#3c576b" d="M90 '+row+'h595"/>';
+    events.forEach(([a,b],j)=>{
+      const v=k?b:a;
+      if(v!=null)svg+='<circle cx="'+x(v)+'" cy="'+row+'" r="'+(choice===j?6:4)+'" fill="'+(a==null?'#ffb364':b==null?'#fe8894':'#6ee4ca')+'" stroke="'+(choice===j?'white':'none')+'"/>'
+    });
+  });
+  $('graph').innerHTML=svg;
+}
+function jump(j){
+  stop();choice=j;
+  [...$('events').children].forEach((el,n)=>el.setAttribute('aria-pressed',j===n));
+  const [a,b]=events[j],fmt=t=>t==null?'—':t.toFixed(3)+' s';
+  $('state').textContent='Reference '+fmt(a)+'   ·   Proposal '+fmt(b)+'   ·   '+(a==null?'Extra proposal':b==null?'Missed reference':Math.round((b-a)*1000)+' ms relative to the estimate');
+  show(Math.floor((b??a)*5+1e-5))
+}
+function select(name){
+  stop();method=name;events=view.events[name];choice=-1;
+  const metric=group.metrics[name];
+  $('stats').textContent=labels[name]+' · '+metric.tp+' matched, '+metric.fp+' extra, '+metric.fn+' missed. Precision '+(metric.precision?.toFixed(3)??'—')+' · Recall '+metric.recall?.toFixed(3)+'. F1 interval '+metric.ci.map(x=>x.toFixed(3)).join('–')+'.';
+  for(const el of $('methods').querySelectorAll('button')){
+    el.setAttribute('aria-pressed',el.dataset.name===name);
+    el.closest('tr').classList.toggle('chosen',el.dataset.name===name)
+  }
+  $('events').replaceChildren();
+  events.forEach(([a,b],i)=>{
+    const el=document.createElement('button');
+    el.textContent=(b??a).toFixed(2)+' s';el.className=a==null?'extra':b==null?'miss':'hit';
+    el.onclick=()=>jump(i);$('events').append(el)
+  });
+  if(events.length)jump(Math.max(0,events.findIndex(([a,b])=>a!=null&&b!=null)));else{$('state').textContent='No events';show(0)}
+}
+function load(){
+  view=group.clips[+clip.value];
+  image=new Image();image.onload=()=>show(+step.value);
+  image.src='data:image/webp;base64,'+view.media;step.max=view.scores.flow.length-1;
+  select(method)
+}
+function choose(name){
+  group=data.groups[name];method=group.selected;
+  document.querySelectorAll('[data-group]').forEach(el=>el.setAttribute('aria-pressed',el.dataset.group===name));
+  $('caption').textContent=group.metrics.proprio.n+' test episodes · '+(name==='cabinet'?'Jaw peaks, both arms':'Movement and pause starts')+'. Fusion uses '+labels[method]+', selected on separate clips.';
+  clip.replaceChildren();
+  group.clips.forEach((v,i)=>clip.add(new Option('Ep '+v.key.replace('-cam_', ' · ').replace('-exterior_image_1_left',' · exterior').replace('-wrist_image_left',' · wrist').replace('_wrist',' wrist'),i)));
+  $('methods').replaceChildren();
+  for(const [key,label] of Object.entries(labels)){
+    const row=$('methods').insertRow(),el=document.createElement('button');
+    el.textContent=label;el.dataset.name=key;el.onclick=()=>select(key);
+    row.insertCell().append(el);row.insertCell().textContent=group.metrics[key].f1.toFixed(3);
+    row.insertCell().textContent=data.rates[key]?.toFixed(1)??'—'
+  }
+  load()
+}
+for(const button of document.querySelectorAll('[data-group]'))button.onclick=()=>choose(button.dataset.group);
+clip.onchange=load;step.oninput=()=>{stop();show(+step.value)};
+$('prev').onclick=()=>{stop();show(+step.value-1)};$('next').onclick=()=>{stop();show(+step.value+1)};
+$('graph').onclick=e=>{stop();const r=$('graph').getBoundingClientRect();show(Math.floor(((e.clientX-r.left)*700/r.width-90)/595*(+step.max+2)))};
+$('play').onclick=()=>{if(timer)return stop();if(+step.value===+step.max)show(0);$('play').textContent='Pause';timer=setInterval(()=>+step.value===+step.max?stop():show(+step.value+1),200)};
+$('device').textContent=data.device;
+choose('cabinet')
+</script></html>

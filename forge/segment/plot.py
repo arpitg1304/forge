@@ -11,6 +11,16 @@ _MAX_ROWS = 50
 
 # Phase → color mapping for labeled segments
 PHASE_COLORS: dict[str, str] = {
+    "start": "#94a3b8",
+    "visual_motion": "#3b82f6",
+    "visual_pause": "#64748b",
+    "visual_change": "#14b8a6",
+    "motion_started": "#3b82f6",
+    "pause_started": "#64748b",
+    "gripper_opening": "#14b8a6",
+    "gripper_closing": "#f59e0b",
+    "gripper_rising": "#22c55e",
+    "gripper_falling": "#f97316",
     "idle": "#9e9e9e",         # gray
     "reaching": "#42a5f5",     # blue
     "grasping": "#ef5350",     # red
@@ -51,7 +61,7 @@ def plot_segmentation(report: SegmentationReport, output_path: str | Path) -> No
             install_hint="pip install forge-robotics[visualize]",
         )
 
-    episodes = report.per_episode
+    episodes = [ep for ep in report.per_episode if not ep.error]
     if not episodes:
         return
 
@@ -76,7 +86,7 @@ def plot_segmentation(report: SegmentationReport, output_path: str | Path) -> No
             continue
         for seg in ep.segments:
             if has_labels and seg.label:
-                color = PHASE_COLORS.get(seg.label, "#bdbdbd")
+                color = PHASE_COLORS.get(seg.label, "#a78bfa")
                 seen_labels.add(seg.label)
             else:
                 color = cmap(seg.start % 10)
@@ -110,7 +120,11 @@ def plot_segmentation(report: SegmentationReport, output_path: str | Path) -> No
     ax.set_ylim(-0.5, n_episodes - 0.5)
     ax.invert_yaxis()
 
-    title = f"Segmentation: {report.dataset_path}"
+    dataset = Path(report.dataset_path)
+    if dataset.parent.name == "snapshots":
+        dataset = dataset.parent.parent
+    method = report.config.get("method", "pelt")
+    title = f"{dataset.name or report.dataset_path} · {method}"
     if report.summary:
         title += f"  (mean={report.summary.get('mean_segments', '?')} segments/ep)"
     if truncated:
@@ -120,17 +134,19 @@ def plot_segmentation(report: SegmentationReport, output_path: str | Path) -> No
     # Add legend if we have labeled segments
     if has_labels and seen_labels:
         # Order legend entries consistently
-        ordered = [l for l in PHASE_COLORS if l in seen_labels]
+        ordered = [label for label in PHASE_COLORS if label in seen_labels]
+        ordered.extend(sorted(seen_labels.difference(ordered)))
         handles = [
-            Patch(facecolor=PHASE_COLORS[label], edgecolor="white", label=label)
+            Patch(facecolor=PHASE_COLORS.get(label, "#a78bfa"), edgecolor="white", label=label)
             for label in ordered
         ]
         ax.legend(
             handles=handles,
-            loc="upper right",
+            loc="upper left",
+            bbox_to_anchor=(1.01, 1),
             fontsize=8,
             framealpha=0.9,
-            title="Phase",
+            title="Event at start" if method != "pelt" else "Phase",
             title_fontsize=9,
         )
 

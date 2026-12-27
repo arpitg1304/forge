@@ -23,6 +23,7 @@ _FACTORIES: dict[str, Callable[..., EmbeddingModel]] = {}
 
 # Built-in models and the module that registers them (imported on demand).
 _BUILTIN_MODULES = {
+    **{f"dinov2-{size}": "forge.embed.dinov2" for size in ("small", "base", "large")},
     "siglip-so400m": "forge.embed.siglip",
     "siglip-so400m-fp16": "forge.embed.siglip",
 }

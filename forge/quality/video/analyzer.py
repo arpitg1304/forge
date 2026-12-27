@@ -13,6 +13,7 @@ import numpy as np
 from forge.quality.video.config import VideoQualityConfig
 from forge.quality.video.models import CameraVideoQuality, VideoEvent, VideoQuality
 from forge.quality.video.pixel import (
+    BLACK_FRACTION,
     clip_fractions,
     colorfulness,
     frame_mae,
@@ -93,7 +94,7 @@ class _CameraAccumulator:
             )
         )
         cam.num_frames += 1
-        black = low >= 0.999
+        black = low >= BLACK_FRACTION
         if black:
             cam.black_frames += 1
             if cam.black_frames == 1:

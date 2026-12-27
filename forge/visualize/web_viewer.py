@@ -93,7 +93,9 @@ class WebBackend:
     on init. Frame images are loaded lazily on demand.
     """
 
-    def __init__(self, dataset_path: Path, max_episodes: int = 50, quality_report=None):
+    def __init__(
+        self, dataset_path: Path, max_episodes: int = 50, quality_report=None, segment: bool = False
+    ):
         self._quality = (
             {eq.episode_id: eq for eq in quality_report.per_episode}
             if quality_report is not None
@@ -134,9 +136,17 @@ class WebBackend:
             states = []
             timestamps = []
             cameras = set()
+            signal_frames = []
             frame_count = 0
             for frame in episode.frames():
                 frame_count += 1
+                if segment:
+                    # Retain only signal references for the current episode, never images.
+                    signal_frames.append(Frame(
+                        index=frame.index, timestamp=frame.timestamp, state=frame.state,
+                        joint_positions=frame.joint_positions, gripper_state=frame.gripper_state,
+                        action_gripper=frame.action_gripper,
+                    ))
                 actions.append(frame.action)
                 states.append(frame.state)
                 timestamps.append(
@@ -152,7 +162,9 @@ class WebBackend:
 
             def aligned(values):
                 template = next((v for v in values if v is not None), None)
-                if template is None:
+                if template is None or any(
+                    np.shape(v) != np.shape(template) for v in values if v is not None
+                ):
                     return None
                 return np.array(
                     [
@@ -164,7 +176,14 @@ class WebBackend:
             self._episode_lengths.append(frame_count)
             self._episode_actions.append(aligned(actions))
             self._episode_states.append(aligned(states))
-            self._segmentations.append(None)
+            overlay = None
+            if segment:
+                from forge.visualize.segments import segment_overlay
+
+                overlay = segment_overlay(Episode(
+                    episode.episode_id, fps=episode.fps, _frames_cache=signal_frames
+                ))
+            self._segmentations.append(overlay)
 
         print(f"Loaded {len(self._episode_objects)} episodes")
 
@@ -419,64 +438,10 @@ class WebViewer:
         segment: bool = False,
         quality_report=None,
     ):
-        self.backend = WebBackend(Path(dataset_path), max_episodes, quality_report=quality_report)
+        self.backend = WebBackend(
+            Path(dataset_path), max_episodes, quality_report=quality_report, segment=segment
+        )
         self.port = port
-
-        if segment:
-            self._run_segmentation()
-
-    def _run_segmentation(self) -> None:
-        """Run PELT segmentation with labels using already-extracted data."""
-        try:
-            from forge.segment import SegmentAnalyzer, SegmentConfig
-            from forge.segment.labeler import PhaseLabeler
-            from forge.segment.plot import PHASE_COLORS
-        except ImportError:
-            print("Segmentation requires ruptures: pip install forge-robotics[segment]")
-            return
-
-        print("Running segmentation with phase labels...")
-        # Use l2 cost model for speed (rbf is ~20x slower on long episodes)
-        config = SegmentConfig(label_phases=True, cost_model="l2")
-        analyzer = SegmentAnalyzer(config=config)
-
-        for i in range(self.backend.get_num_episodes()):
-            try:
-                # Use already-extracted states (avoids re-iterating frames)
-                states = self.backend.get_episode_states(i)
-                if states is None or states.size == 0:
-                    continue
-
-                es = analyzer.segment_episode_arrays(
-                    episode_id=f"episode_{i}",
-                    signal=states if states.ndim == 2 else states.reshape(-1, 1),
-                    fps=self.backend.get_fps(),
-                )
-
-                # Label phases if configured
-                if config.label_phases and es.segments:
-                    labeler = PhaseLabeler()
-                    labeler.label_segments(
-                        es.segments, states if states.ndim == 2 else states.reshape(-1, 1)
-                    )
-
-                segments_data = []
-                for seg in es.segments:
-                    color = PHASE_COLORS.get(seg.label, "#bdbdbd")
-                    segments_data.append(
-                        {
-                            "start": seg.start,
-                            "end": seg.end,
-                            "label": seg.label or "unknown",
-                            "color": color,
-                            "duration_frames": seg.duration_frames,
-                        }
-                    )
-                self.backend.set_segmentation(i, segments_data)
-            except Exception as e:
-                logger.warning("Segmentation failed for episode %d: %s", i, e)
-
-        print("Segmentation complete.")
 
     def show(self) -> None:
         """Start server and open browser."""

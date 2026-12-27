@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -20,6 +20,22 @@ class Segment:
 
 
 @dataclass
+class SegmentEvent:
+    """Observed threshold crossing, including evidence for events too close to cut."""
+
+    kind: str
+    frame: int
+    confirmed_frame: int
+    time_seconds: float
+    channels: list[int]
+    value: float
+    threshold: float
+    baseline: float | None = None
+    baseline_frame: int | None = None
+    used_as_cut: bool = False
+
+
+@dataclass
 class EpisodeSegmentation:
     """Segmentation result for a single episode."""
 
@@ -31,6 +47,9 @@ class EpisodeSegmentation:
     segments: list[Segment] = field(default_factory=list)
     num_segments: int = 0
     fps: float | None = None
+    error: str | None = None
+    events: list[SegmentEvent] = field(default_factory=list)
+    video: dict | None = None
 
     def to_dict(self) -> dict:
         return {
@@ -51,6 +70,9 @@ class EpisodeSegmentation:
             ],
             "num_segments": self.num_segments,
             "fps": self.fps,
+            "error": self.error,
+            "events": [asdict(event) for event in self.events],
+            **({"video": self.video} if self.video is not None else {}),
         }
 
 
@@ -71,21 +93,31 @@ class SegmentationReport:
 
     def compute_summary(self) -> None:
         """Compute aggregate summary statistics from per-episode results."""
-        if not self.per_episode:
+        from statistics import median
+
+        valid = [ep for ep in self.per_episode if ep.error is None]
+        self.summary = {"segmented": len(valid), "skipped": len(self.per_episode) - len(valid)}
+        if not valid:
             return
-        counts = [ep.num_segments for ep in self.per_episode]
-        self.summary = {
-            "mean_segments": round(sum(counts) / len(counts), 2),
-            "median_segments": sorted(counts)[len(counts) // 2],
-            "min_segments": min(counts),
-            "max_segments": max(counts),
-            "total_changepoints": sum(len(ep.changepoints) for ep in self.per_episode),
-        }
+        counts = [ep.num_segments for ep in valid]
+        self.summary.update(
+            {
+                "mean_segments": round(sum(counts) / len(counts), 2),
+                "median_segments": median(counts),
+                "min_segments": min(counts),
+                "max_segments": max(counts),
+                "total_changepoints": sum(len(ep.changepoints) for ep in valid),
+            }
+        )
 
         # Add label distribution if any segments are labeled
         from collections import Counter
+
+        events = Counter(event.kind for ep in valid for event in ep.events)
+        if events:
+            self.summary["event_counts"] = dict(events)
         label_counts: Counter[str] = Counter()
-        for ep in self.per_episode:
+        for ep in valid:
             for seg in ep.segments:
                 if seg.label:
                     label_counts[seg.label] += 1
@@ -144,6 +176,9 @@ class SegmentationReport:
                 segments=segments,
                 num_segments=ep_data.get("num_segments", 0),
                 fps=ep_data.get("fps"),
+                error=ep_data.get("error"),
+                events=[SegmentEvent(**event) for event in ep_data.get("events", [])],
+                video=ep_data.get("video"),
             )
             report.per_episode.append(ep)
 

@@ -1,5 +1,7 @@
 # Reproducible catalog benchmarks
 
+For movement boundaries, per-arm gripper events and video timing, see the [segmentation study](segmentation/README.md).
+
 Run from the repository root. Each invocation creates a temporary catalog and
 prints a JSON object with configuration, platform, versions, elapsed time,
 throughput and stage timings. Redirect stdout to keep a result.

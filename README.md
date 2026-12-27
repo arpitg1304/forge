@@ -170,10 +170,11 @@ Details: [lint](forge/lint/README.md) · [filter](forge/filter/README.md) · [de
 
 ## Understand
 
-**Segment** splits episodes into phases (reach, grasp, place) with PELT changepoint detection on proprioception.
+**Segment** splits episodes at statistical changepoints, motion starts and stops, gripper events or changes in a camera stream. Review cuts in the original episode frames. See the [camera benchmarks](bench/segmentation/video.md) for timing and accuracy.
 
 ```bash
 forge segment hf://lerobot/droid_100 --export segments.json --plot timeline.png
+forge segment ./droid_100 --method video --camera wrist_image_left --video-feature flow
 ```
 
 **Tokenize** turns continuous actions into discrete tokens for VLA training, and benchmarks strategies on *your* data. Built-ins: `uniform-bins` (RT-1), `openvla-bins`, `quantile-bins`, `mu-law`.

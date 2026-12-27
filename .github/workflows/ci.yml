@@ -46,7 +46,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: pip
       - name: Install quality test dependencies
-        run: pip install -e ".[dev,catalog,hub,lerobot,video,visualize,zarr,hdf5]"
+        run: pip install -e ".[dev,catalog,hub,lerobot,video,visualize,zarr,hdf5,segment]"
       - name: Run quality, viewer, reader, filter, and catalog tests
         run: >-
           pytest --no-cov -q
@@ -58,7 +58,7 @@ jobs:
           tests/test_lerobot_v3_roundtrip.py
           tests/test_catalog.py tests/test_catalog_dedup.py
           tests/test_catalog_motion.py tests/test_bench_p0.py
-          tests/test_cli.py tests/test_embed.py tests/test_streaming.py
+          tests/test_cli.py tests/test_embed.py tests/test_streaming.py tests/test_segment*.py
       - name: Verify published curation measurements
         if: matrix.python-version == '3.12'
         run: |

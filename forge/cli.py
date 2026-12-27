@@ -3250,43 +3250,99 @@ def segment_cmd(
         "--signal",
         help="Signal to segment: observation.state, qpos, action, joint_positions, joint_velocities",
     ),
+    method: str = typer.Option("pelt", "--method", help="pelt, motion, gripper, hybrid or video"),
+    camera: str | None = typer.Option(None, "--camera", help="Camera name for video segmentation"),
+    video_feature: str = typer.Option(
+        "difference", "--video-feature",
+        help="difference, flow, residual, dinov2-small/base/large or siglip-so400m",
+    ),
+    video_hz: float = typer.Option(5.0, "--video-hz", help="Target camera samples per second"),
+    video_rule: str = typer.Option("peaks", "--video-rule", help="peaks or transitions"),
+    video_threshold: float | None = typer.Option(
+        None, "--video-threshold", help="Minimum change in the chosen feature's units"
+    ),
+    gripper_dims: str | None = typer.Option(
+        None, "--gripper-dims", help="Gripper columns in the selected position signal, e.g. 6,13"
+    ),
+    gripper_polarity: str | None = typer.Option(
+        None, "--gripper-polarity", help="Per column: open-high or open-low, comma separated"
+    ),
+    gripper_delta: float = typer.Option(0.15, "--gripper-delta", help="Minimum raw gripper excursion"),
+    motion_threshold: float = typer.Option(
+        0.1, "--motion-threshold", help="RMS joint speed threshold in signal units per second"
+    ),
+    motion_window: float = typer.Option(
+        0.0, "--motion-window", help="Centered speed measurement span in seconds (0 uses adjacent frames)"
+    ),
+    debounce: float = typer.Option(0.1, "--debounce", help="Seconds of evidence required for events"),
     penalty: str = typer.Option("bic", "--penalty", "-p", help="PELT penalty: 'bic', 'aic', or numeric"),
-    cost_model: str = typer.Option("rbf", "--cost-model", help="PELT cost model: rbf, l2, l1, normal, ar"),
-    min_segment_length: int = typer.Option(10, "--min-segment-length", help="Minimum segment length in frames"),
+    cost_model: str = typer.Option("l2", "--cost-model", help="PELT cost model: rbf, l2, l1, normal, ar"),
+    min_segment_length: int | None = typer.Option(
+        None, "--min-segment-length", min=1, help="Minimum length in frames (default 10)"
+    ),
+    min_duration: float | None = typer.Option(
+        None, "--min-duration", help="Minimum segment length in seconds instead of frames"
+    ),
     normalize: bool = typer.Option(True, "--normalize/--no-normalize", help="Z-score normalize per dimension"),
-    sample: int = typer.Option(0, "--sample", "-s", help="Segment N episodes (0 = all)"),
+    sample: int = typer.Option(0, "--sample", "-s", min=0, help="Segment N episodes (0 = all)"),
     export: Path | None = typer.Option(None, "--export", "-e", help="Export segmentation report to JSON"),
     plot: Path | None = typer.Option(None, "--plot", help="Generate timeline visualization PNG"),
-    label: bool = typer.Option(False, "--label/--no-label", help="Apply semantic phase labels to segments"),
+    label: bool = typer.Option(False, "--label/--no-label", help="Label PELT phases or the event at each segment start"),
     format: str | None = typer.Option(None, "--format", "-f", help="Format hint (auto-detected if omitted)"),
 ) -> None:
-    """Detect phase transitions in episode signals via PELT changepoint detection.
+    """Detect changepoints, motion and gripper events, or changes in a camera stream.
 
-    Segments episodes into contiguous phases by running PELT on a proprioception
-    signal (observation.state by default). Outputs per-episode changepoints.
+    Motion and gripper methods use measured positions. Video mode uses a named camera.
 
     Examples:
         forge segment ./dataset
         forge segment ./dataset --signal action --penalty 5.0
+        forge segment ./dataset --method hybrid --gripper-dims 6,13 --label
+        forge segment ./dataset --method video --camera wrist --video-feature flow
         forge segment ./dataset --export segments.json --plot timeline.png
         forge segment hf://lerobot/aloha_sim_cube --sample 20
     """
     from rich.panel import Panel
     from rich.progress import BarColumn, MofNCompleteColumn, Progress, TextColumn
 
-    from forge.core.exceptions import ForgeError, MissingDependencyError
+    from forge.core.exceptions import ForgeError, MissingDependencyError, UnsupportedFormatError
     from forge.formats.registry import FormatRegistry
     from forge.segment import SegmentAnalyzer, SegmentConfig
-    from forge.segment.models import SegmentationReport
 
+    if min_duration is not None and min_segment_length is not None:
+        raise typer.BadParameter("Choose either --min-duration or --min-segment-length.")
+
+    try:
+        dims = tuple(int(x.strip()) for x in gripper_dims.split(",")) if gripper_dims is not None else ()
+    except ValueError as exc:
+        raise typer.BadParameter("Expected integer columns, e.g. 6,13", param_hint="--gripper-dims") from exc
+    polarity = tuple(x.strip() for x in gripper_polarity.split(",")) if gripper_polarity is not None else ()
     config = SegmentConfig(
+        method=method,
+        camera=camera,
+        video_feature=video_feature,
+        video_hz=video_hz,
+        video_rule=video_rule,
+        video_threshold=video_threshold,
+        gripper_dims=dims,
+        gripper_polarity=polarity,
+        gripper_delta=gripper_delta,
+        motion_threshold=motion_threshold,
+        motion_window=motion_window,
+        debounce=debounce,
         signal=signal,
         penalty=penalty,
         cost_model=cost_model,
-        min_segment_length=min_segment_length,
+        min_segment_length=min_segment_length or 10,
+        min_duration=min_duration,
         normalize=normalize,
         label_phases=label,
     )
+
+    try:
+        analyzer = SegmentAnalyzer(config=config)
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from exc
 
     # Resolve path
     resolved_path = _resolve_dataset_path(path)
@@ -3297,18 +3353,17 @@ def segment_cmd(
 
     # Detect format
     try:
-        format_name = FormatRegistry.detect_format(resolved_path)
-        reader = FormatRegistry.get_reader(format_name)
+        format_name = format or FormatRegistry.detect_format(resolved_path)
     except ForgeError as e:
         console.print(f"[red]Error:[/red] {e}")
         raise typer.Exit(1)
 
     console.print(f"[cyan]Segmentation:[/cyan] {path}")
-    console.print(f"[dim]Format: {format_name} | Signal: {signal} | Penalty: {penalty} | Cost: {cost_model}[/dim]")
+    source = f"{camera}/{video_feature}" if method == "video" else signal
+    console.print(f"[dim]Format: {format_name} | Signal: {source} | Method: {method}[/dim]")
+    if method == "pelt":
+        console.print(f"[dim]Penalty: {penalty} | Cost: {cost_model}[/dim]")
     console.print()
-
-    analyzer = SegmentAnalyzer(config=config)
-    report = SegmentationReport(dataset_path=str(path))
 
     try:
         with Progress(
@@ -3319,44 +3374,31 @@ def segment_cmd(
         ) as progress:
             task = progress.add_task("Segmenting episodes...", total=sample or None)
 
-            for i, episode in enumerate(reader.read_episodes(resolved_path)):
-                if sample > 0 and i >= sample:
-                    break
-
-                es = analyzer.segment_episode(episode)
-                report.per_episode.append(es)
-                progress.advance(task)
-
-            if sample == 0:
-                progress.update(
-                    task, total=len(report.per_episode), completed=len(report.per_episode)
-                )
-
+            report = analyzer.segment_dataset(
+                resolved_path,
+                format=format_name,
+                sample=sample,
+                progress_callback=lambda current, total: progress.update(task, completed=current),
+            )
+            report.dataset_path = path
+            progress.update(task, total=report.num_episodes, completed=report.num_episodes)
     except MissingDependencyError:
         raise
     except ForgeError as e:
+        if format and isinstance(e, UnsupportedFormatError):
+            raise typer.BadParameter(str(e), param_hint="--format") from e
         console.print(f"[red]Error reading dataset:[/red] {e}")
-        raise typer.Exit(1)
+        raise typer.Exit(1) from e
     except KeyboardInterrupt:
-        if json_mode():
-            raise
-        console.print("\n[yellow]Interrupted — showing partial results[/yellow]")
-
-    report.num_episodes = len(report.per_episode)
-    report.config = {
-        "signal": signal,
-        "penalty": penalty,
-        "cost_model": cost_model,
-        "min_segment_length": min_segment_length,
-        "normalize": normalize,
-        "label_phases": label,
-    }
-    report.compute_summary()
+        raise typer.Exit(130) from None
 
     publish(report)
-    if report.num_episodes == 0:
-        console.print("[yellow]No episodes segmented.[/yellow]")
-        raise typer.Exit(0)
+    if export:
+        report.to_json(export)
+        console.print(f"[green]Report saved to:[/green] {export}")
+    if not report.num_episodes:
+        console.print("[yellow]No episodes found.[/yellow]")
+        raise typer.Exit(1)
 
     # ── Display results ──
     console.print()
@@ -3371,6 +3413,9 @@ def segment_cmd(
         table.add_column("Labels", style="yellow")
 
     for ep in report.per_episode:
+        if ep.error:
+            console.print(f"[yellow]Skipped {ep.episode_id}[/yellow] {ep.error}")
+            continue
         cp_str = ", ".join(str(c) for c in ep.changepoints) if ep.changepoints else "-"
         # Truncate long changepoint lists
         if len(cp_str) > 50:
@@ -3388,17 +3433,20 @@ def segment_cmd(
             row.append(labels_str)
         table.add_row(*row)
 
-    console.print(table)
+    if report.summary["segmented"]:
+        console.print(table)
 
     # Summary panel
     summary = report.summary
-    if summary:
+    if summary["segmented"]:
         lines = [
-            f"Episodes: {report.num_episodes}",
+            f"Segmented: {summary['segmented']} | Skipped: {summary['skipped']}",
             f"Mean segments/episode: [green]{summary.get('mean_segments', '?')}[/green]",
             f"Range: {summary.get('min_segments', '?')} — {summary.get('max_segments', '?')}",
             f"Total changepoints: {summary.get('total_changepoints', '?')}",
         ]
+        if summary.get("event_counts"):
+            lines.append("Events: " + ", ".join(f"{k} {v}" for k, v in summary["event_counts"].items()))
         panel = Panel(
             "\n".join(lines),
             title="Summary",
@@ -3407,13 +3455,8 @@ def segment_cmd(
         )
         console.print(panel)
 
-    # JSON export
-    if export:
-        report.to_json(export)
-        console.print(f"\n[green]Report saved to:[/green] {export}")
-
     # Plot
-    if plot:
+    if plot and summary["segmented"]:
         try:
             from forge.segment.plot import plot_segmentation
 
@@ -3422,6 +3465,9 @@ def segment_cmd(
         except MissingDependencyError as e:
             console.print(f"[red]Error:[/red] {e}")
             raise typer.Exit(1)
+
+    if summary["skipped"]:
+        raise typer.Exit(1)
 
 
 @tokenize_app.command("list")
