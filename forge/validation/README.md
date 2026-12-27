@@ -60,6 +60,68 @@ of at least three valid intervals, allowing 1% relative error plus a quarter
 period of endpoint jitter over the interval count. A uniformly slow clock
 can therefore trigger a rate mismatch without generating a gap at every row.
 
+## Semantic integrity
+
+Use these optional checks when the robot schema identifies corresponding
+channels. Equal vector lengths or matching names alone cannot establish the
+meaning of a command. For example, these settings describe two independent
+position sensors in radians, with commands in reverse order and velocities
+in state order.
+
+```json
+{
+  "tracking_pairs": [[1, 0], [0, 1]],
+  "independent_state": true,
+  "max_position_bias": 0.25,
+  "velocity_pairs": [[0, 0], [1, 1]]
+}
+```
+
+All pairs use **zero-based [source column, state column]** indices. Each
+side must be unique within its list. Missing signals and out-of-range columns
+fail the requested check. Omit any field whose assumptions the data cannot
+support. The same specification works with `--spec`, `validate` and
+`validate_arrays`.
+
+| Setting | What it enables |
+|---|---|
+| `tracking_pairs` | Compare absolute position **commands** against measured positions in the same units and coordinate convention. Omit delta, velocity, torque and differently scaled gripper commands. |
+| `independent_state` | Make exact command copies a fault when independent measurements are required. Otherwise copies are notes. |
+| `max_position_bias` | Flag persistent position offsets larger than this positive tolerance in native units. Choose a tolerance that accounts for normal tracking error. |
+| `velocity_pairs` | Compare stored **velocities** with changes in unwrapped measured position. Velocity must be in the corresponding position unit per second. Requires timestamps or FPS. |
+
+**Position checks.** `command_copy` requires an exact full-channel match
+at lag zero or one frame and at least eight distinct commands. An offset
+match reports `lag_frames: 1` when state follows the previous command.
+A strong fit after sign reversal or degree/radian scaling produces
+`reversed_position` or `position_unit_mismatch`. `swapped_positions`
+requires a reciprocal match that reduces each channel's RMS error at
+least fivefold. `position_bias` requires a steady residual during motion.
+Swaps and bias are checked over the whole episode, its halves and its
+outer quarters, using windows of at least 16 frames. The reported
+`frame` and `count` describe the evidence window. A late change or a pair
+of idle joints may provide too little evidence to identify a swap.
+
+**Velocity checks.** Forge integrates velocity over short intervals and
+compares the resulting displacement with measured motion. Gaps break the
+comparison. `zero_velocity` requires movement above the estimated encoder
+noise. A reversed sign, a known scale factor (degrees/radians or 1000× in
+either direction), or a consistently different gain yields
+`reversed_velocity`, `velocity_unit_mismatch`, or `velocity_mismatch`.
+Fewer than six usable intervals produces a `velocity_insufficient_samples`
+note. A disagreement identifies a conflicting pair of signals. Confirm
+which one is wrong against the robot's calibration.
+
+**Unit declarations.** To require specific labels, add for example
+`"units": {"state": ["rad", "m"], "effort": "N*m"}`. A single label
+applies to all channels of that field. Forge checks the `units` or `unit`
+attribute on each requested LeRobot feature or HDF5 dataset. For arrays,
+pass the recording's own labels separately as `declared_units`. Labels
+are case-sensitive after trimming whitespace. Missing declarations fail
+this explicit check. Forge does not convert units. Without an independent
+reference, consistent mislabelling across all signals or an unknown effort
+scale can go undetected.
+
 ## Sensor continuity
 
 Forge checks state samples in storage order. These checks use channel-specific

@@ -128,7 +128,7 @@ For complex conversions, generate a YAML config with `forge inspect ds/ --genera
 <img src="docs/assets/readme/quality.svg" alt="An episode timeline with camera, state, gripper and timestamp rows, flagged for a motion pause, gripper chatter, a frozen camera and a timestamp gap, next to a heuristic score of 6.4 out of 10" width="100%">
 </p>
 
-[**Validate**](forge/validation/README.md) checks local LeRobot and ALOHA HDF5 recordings before conversion. Run `forge validate ./my_dataset --json` to check numeric samples and timing. Add `--spec robot.json` for measured position, speed and effort limits.
+[**Validate**](forge/validation/README.md) checks local LeRobot and ALOHA HDF5 recordings before conversion. Run `forge validate ./my_dataset --json` to check numeric samples and timing. Add `--spec robot.json` for joint limits and [checks for swapped channels, unit mismatches and copied commands](forge/validation/README.md#semantic-integrity).
 
 **Quality** scores every episode from proprioception, and optionally from video. The 0–10 score is a heuristic; episodes that can't be scored stay `null`. Every flag is a review candidate, not a failure label.
 

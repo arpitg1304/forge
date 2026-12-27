@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 
 from forge.validation.checks import Report, check_episode, parse_spec
+from forge.validation.semantics import check_units
 
 _COLUMNS = {
     "observation.state": "state",
@@ -112,6 +113,12 @@ def _lerobot(root, report, spec):
     except (OSError, KeyError, ValueError, TypeError, AttributeError) as exc:
         report.fail("invalid_metadata", detail=str(exc))
         return
+    declared_units = {
+        _COLUMNS[k]: features[k].get("units", features[k].get("unit"))
+        for k in declared
+        if _COLUMNS[k] in widths
+    }
+    check_units(report, spec, declared_units, widths)
     lengths = _manifest(root, report)
     seen = set()
     for idx, parts in groupby(_runs(root, report, declared), key=lambda item: item[0]):
@@ -163,6 +170,7 @@ def _aloha(path, report, spec):
 
     with h5py.File(path, "r") as f:
         data = {}
+        units = {}
         for field, paths in {
             "state": ("observations/qpos", "qpos"),
             "velocity": ("observations/qvel", "qvel"),
@@ -178,6 +186,8 @@ def _aloha(path, report, spec):
             for key in paths:
                 if key in f:
                     data[field] = f[key][...]
+                    if field in spec.get("units", {}):
+                        units[field] = f[key].attrs.get("units", f[key].attrs.get("unit"))
                     break
         if "timestamp" in data and data["timestamp"].shape[1:] == (1,):
             data["timestamp"] = data["timestamp"].reshape(-1)
@@ -190,6 +200,13 @@ def _aloha(path, report, spec):
         fps = _check_metadata(report, spec, fps, robot)
         if "state" not in data or "action" not in data:
             report.fail("missing_aloha_columns", source=path.name)
+        check_units(
+            report,
+            spec,
+            units,
+            {k: v.shape[1] for k, v in data.items() if v.ndim == 2},
+            episode=path.name,
+        )
         check_episode(report, path.name, data, spec, fps)
 
 
@@ -235,6 +252,7 @@ def validate_arrays(
     velocities=None,
     efforts=None,
     frame_indices=None,
+    declared_units=None,
     spec=None,
     episode_id="0",
 ):
@@ -253,5 +271,10 @@ def validate_arrays(
         "effort": efforts,
         "frame_index": frame_indices,
     }
+    if declared_units is not None and not isinstance(declared_units, dict):
+        raise ValueError("declared_units must be a mapping")
+    if "units" in spec:
+        widths = {k: np.shape(v)[1] for k, v in data.items() if np.ndim(v) == 2}
+        check_units(report, spec, declared_units or {}, widths, episode=episode_id)
     check_episode(report, episode_id, {k: v for k, v in data.items() if v is not None}, spec)
     return report.to_dict()

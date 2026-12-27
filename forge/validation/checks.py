@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from forge.quality.metrics import timestamp_gap_mask
+from forge.validation.semantics import SEMANTIC_KEYS, check_semantics, parse_semantics
 from forge.validation.sensors import check_sensors
 
 
@@ -56,14 +57,17 @@ def parse_spec(raw):
     shapes = {"position_limits": 2, "max_speed": 1, "max_effort": 1}
     if not isinstance(raw, dict) or set(raw) - {
         *shapes,
+        *SEMANTIC_KEYS,
         "fps",
         "robot_type",
         "state_names",
         "require_unique_episodes",
     }:
         raise ValueError("Expected an object with supported specification keys")
-    spec = {}
+    spec = parse_semantics(raw)
     for key, value in raw.items():
+        if key in SEMANTIC_KEYS:
+            continue
         if key == "require_unique_episodes":
             if type(value) is not bool:
                 raise ValueError("require_unique_episodes must be a boolean")
@@ -237,3 +241,4 @@ def check_episode(report, episode, data, spec, fps=None, widths=None):
             fail("speed_unavailable")
 
     check_sensors(report, episode, arrays, dt, spec)
+    check_semantics(report, episode, arrays, dt, spec)

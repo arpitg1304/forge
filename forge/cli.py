@@ -1967,7 +1967,7 @@ def local_cmd(
 def validate_cmd(
     path: Path = typer.Argument(..., exists=True, readable=True, help="Local LeRobot or ALOHA HDF5 data"),
     spec: Path | None = typer.Option(None, "--spec", exists=True, dir_okay=False, readable=True,
-                                    help="JSON with expected FPS, robot identity or per-channel limits"),
+                                    help="JSON with FPS, robot identity, limits, units or channel mappings"),
 ) -> None:
     """Check numeric recordings and declared limits without loading video."""
     from forge.validation import validate
