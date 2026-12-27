@@ -156,12 +156,27 @@ def path_length(positions: NDArray) -> float:
 # ── Metric 5: Timestamp Regularity ──────────────────────────────
 
 
-def timestamp_regularity(timestamps: NDArray, expected_fps: float) -> TimestampResult:
+def timestamp_gap_mask(dt: NDArray, fps: float, factor: float = 1.5) -> NDArray:
+    """Separate isolated losses from a consistent difference in recording rate."""
+    positive = dt[np.isfinite(dt) & (dt > 0)]
+    if len(positive) >= 3:
+        period = np.median(positive)
+    elif fps > 0:
+        period = 1.0 / fps
+    else:
+        period = np.mean(positive) if len(positive) else np.inf
+    return dt > factor * period
+
+
+def timestamp_regularity(
+    timestamps: NDArray, expected_fps: float, max_gap_factor: float = 1.5
+) -> TimestampResult:
     """Analyze timestamp regularity and detect dropped frames.
 
     Args:
         timestamps: Shape (T,) monotonic timestamp array in seconds.
         expected_fps: Expected recording frequency.
+        max_gap_factor: Maximum interval in multiples of the typical period.
 
     Returns:
         TimestampResult with regularity statistics.
@@ -172,8 +187,7 @@ def timestamp_regularity(timestamps: NDArray, expected_fps: float) -> TimestampR
 
     jitter_ratio = dt_std / max(dt_mean, 1e-10)
 
-    expected_dt = 1.0 / expected_fps if expected_fps > 0 else dt_mean
-    gap_mask = dt > 2.0 * expected_dt
+    gap_mask = timestamp_gap_mask(dt, expected_fps, max_gap_factor)
     gap_locations = np.where(gap_mask)[0].tolist()
 
     effective_fps = 1.0 / dt_mean if dt_mean > 0 else 0.0

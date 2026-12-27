@@ -59,7 +59,6 @@ from forge.formats.registry import FormatRegistry
 
 if TYPE_CHECKING:
     import h5py
-    from numpy.typing import NDArray
 
 
 def _check_h5py() -> None:
@@ -296,8 +295,6 @@ class HDF5Reader:
 
     def _inspect_robomimic(self, f: h5py.File, info: DatasetInfo) -> None:
         """Inspect robomimic-style HDF5 file."""
-        import h5py
-
         # Get episode count from data group
         if "data" not in f:
             return
@@ -326,7 +323,6 @@ class HDF5Reader:
         # Analyze first demo structure
         if demo_keys:
             demo = data_group[demo_keys[0]]
-            num_samples = demo.attrs.get("num_samples", 0)
 
             # Get action schema
             if "actions" in demo:
@@ -353,6 +349,8 @@ class HDF5Reader:
     def _inspect_aloha(self, f: h5py.File, info: DatasetInfo, num_files: int) -> None:
         """Inspect ALOHA-style HDF5 file."""
         info.num_episodes = num_files
+        if "fps" in f.attrs:
+            info.inferred_fps = float(f.attrs["fps"])
 
         # Get action schema
         if "action" in f:
@@ -504,7 +502,6 @@ class HDF5Reader:
             )
 
             for ep_idx, demo_key in enumerate(demo_keys):
-                demo = data_group[demo_key]
 
                 def make_frame_loader(
                     fp: Path = file_path, dk: str = demo_key
@@ -565,6 +562,8 @@ class HDF5Reader:
 
     def _read_aloha_episodes(self, file_paths: list[Path]) -> Iterator[Episode]:
         """Read episodes from ALOHA-style HDF5 files."""
+        import h5py
+
         # Sort files by episode number if possible
         def extract_episode_num(p: Path) -> int:
             match = re.search(r"(\d+)", p.stem)
@@ -577,8 +576,11 @@ class HDF5Reader:
             def make_frame_loader(fp: Path = file_path) -> Iterator[Frame]:
                 yield from self._load_aloha_frames(fp)
 
+            with h5py.File(file_path, "r") as f:
+                fps = float(f.attrs["fps"]) if "fps" in f.attrs else None
             yield Episode(
                 episode_id=str(ep_idx),
+                fps=fps,
                 _frame_loader=make_frame_loader,
             )
 
@@ -599,6 +601,13 @@ class HDF5Reader:
 
             if num_frames == 0:
                 return
+
+            timestamps = next(
+                (f[key] for key in ("timestamps", "timestamp", "observations/timestamps", "observations/timestamp") if key in f),
+                None,
+            )
+            if timestamps is not None and timestamps.shape not in ((num_frames,), (num_frames, 1)):
+                raise ValueError(f"Expected one timestamp per frame in {file_path.name}")
 
             for frame_idx in range(num_frames):
                 images: dict[str, LazyImage] = {}
@@ -635,6 +644,7 @@ class HDF5Reader:
 
                 yield Frame(
                     index=frame_idx,
+                    timestamp=float(np.asarray(timestamps[frame_idx]).item()) if timestamps is not None else None,
                     images=images,
                     state=state,
                     action=action,

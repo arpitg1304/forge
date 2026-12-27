@@ -10,6 +10,7 @@ from __future__ import annotations
 import numpy as np
 
 from forge.quality.config import QualityConfig
+from forge.quality.metrics import timestamp_gap_mask
 from forge.quality.models import QualityEvent, StaticResult
 
 
@@ -103,7 +104,7 @@ def _temporary_freezes(delta, dims, timestamps, valid, speed, config):
 def diagnose(actions, states, timestamps, config: QualityConfig, fps: float):
     """Return metrics, timestamped events, and applicability descriptions."""
     dt = np.diff(timestamps)
-    valid = (dt > 0) & (dt <= config.max_gap_factor / fps)
+    valid = (dt > 0) & ~timestamp_gap_mask(dt, fps, config.max_gap_factor)
     observed_s = float(dt[valid].sum())
     metrics = {
         "valid_duration_s": observed_s,

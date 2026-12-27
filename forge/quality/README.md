@@ -25,7 +25,23 @@ print(result.overall_score)  # A heuristic score, or None when unavailable.
 print(result.events)
 ```
 
-## Proprioception diagnostics and visual review (q-v3-proprio)
+## Proprioception diagnostics and visual review (q-v4-proprio)
+
+Use [`forge validate`](../validation/README.md) for recording integrity and measured position, speed and effort limits. Quality's `action_limits` describe commands only.
+
+### Reading findings in automation
+
+For recording integrity, read `per_episode[].finding_levels` in the exported report or the Python `QualityReport.to_dict()` result. With `--json` the report is under `data`. The same mapping is available on `EpisodeQuality.finding_levels`. Each reported code maps to `fault` (an integrity check failed) or `note` (information for reviewing training data). Only `fault` is a recording alarm. For example, a report may include
+
+```json
+{"finding_levels": {"dead_actions": "note", "tracking_stall_candidate": "note", "timestamp_gaps": "fault"}}
+```
+
+Nonfinite inputs, invalid or missing time intervals, mismatched sample rates and camera read failures are faults. Repeated commands, pauses, motion and tracking candidates, jitter statistics, entropy and command saturation (including `saturated_dims`) are notes. A hold can be intentional, and contact can prevent a joint from reaching a commanded position. These observations can affect the training score and remain selectable by filters. Neither a low score nor membership in `flagged_episodes` is a recording verdict. A successful quality command means the analysis ran. Use [validate](../validation/README.md) for a failing exit status on recording faults and explicit checks of **measured** joint limits.
+
+Each episode also exposes `finding_roles` in Python and JSON. A `diagnostic` describes behavior such as `dead_actions`, `held_command` or `motion_pause`. A `review` finding such as `tracking_stall_candidate` needs context about the controller, latency and contact. An `integrity` finding identifies invalid samples or timing issues. The existing `flags` and `events` remain available for filtering. A nonempty list alone cannot establish corruption.
+
+In q-v4 the gap flag and event share `max_gap_factor` (default 1.5) times the median positive sample period. With fewer than three positive intervals the declared rate supplies the period. This catches a single lost sample and separates uniform rate mismatch from isolated gaps.
 
 ```bash
 forge quality ./my_dataset --sample 20 --visualize --export quality.json

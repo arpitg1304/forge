@@ -181,7 +181,7 @@ in place so gc becomes possible later, but it is not implemented.
 
 ## Quality scorer compatibility
 
-New scores use `q-v3-proprio`. Gripper channels and physical command limits are
+New scores use `q-v4-proprio`. Gripper channels and physical command limits are
 explicit, and unsupported motion can leave `overall_score` null. Existing rows
 remain available with their original scorer version. Recompute quality reports
 and recalibrate thresholds before comparing old and new results. Re-ingesting

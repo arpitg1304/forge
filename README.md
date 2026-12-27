@@ -128,6 +128,8 @@ For complex conversions, generate a YAML config with `forge inspect ds/ --genera
 <img src="docs/assets/readme/quality.svg" alt="An episode timeline with camera, state, gripper and timestamp rows, flagged for a motion pause, gripper chatter, a frozen camera and a timestamp gap, next to a heuristic score of 6.4 out of 10" width="100%">
 </p>
 
+[**Validate**](forge/validation/README.md) checks local LeRobot and ALOHA HDF5 recordings before conversion. Run `forge validate ./my_dataset --json` to check numeric samples and timing. Add `--spec robot.json` for joint limits and [checks for swapped channels, unit mismatches and copied commands](forge/validation/README.md#semantic-integrity).
+
 **Quality** scores every episode from proprioception, and optionally from video. The 0–10 score is a heuristic; episodes that can't be scored stay `null`. Every flag is a review candidate, not a failure label.
 
 ```bash
@@ -351,7 +353,7 @@ To add a dataset, see [forge/registry/CONTRIBUTING.md](forge/registry/CONTRIBUTI
 
 | | |
 |---|---|
-| **Toolkit** | `inspect` · `convert` · `quality` · `lint` · `filter` · `dedup` · `segment` · `tokenize` · `visualize` · `stats` · `export-video` |
+| **Toolkit** | `inspect` · `convert` · `validate` · `quality` · `lint` · `filter` · `dedup` · `segment` · `tokenize` · `visualize` · `stats` · `export-video` |
 | **Data engine** | `catalog init` · `ingest` · `query` · `catalog stats` · `embed` · `search` · `catalog dedup` · `curate` · `studio` |
 | **Discovery** | `hub` · `local` · `registry` · `demo` · `formats` · `version` |
 
