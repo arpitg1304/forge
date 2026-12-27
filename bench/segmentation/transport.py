@@ -10,6 +10,7 @@ import numpy as np
 
 KEY = Path(__file__).with_name("transport_key.json")
 CABINET = KEY.with_name("transport_cabinet.json")
+FRESH = KEY.with_name("transport_fresh.json")
 
 
 def validate(key):
@@ -22,9 +23,10 @@ def validate(key):
             raise ValueError("Repeated episode or scene across splits")
         seen.add((dataset, episode))
         allowed = {
-            "droid_100": {"dev", "eval"},
-            "aloha_mobile_shrimp": {"transfer"},
-            "aloha_mobile_cabinet": {"cabinet"},
+            "droid_100": {"dev", "eval", "new_droid"},
+            "aloha_mobile_shrimp": {"transfer", "new_shrimp"},
+            "aloha_static_coffee": {"new_coffee"},
+            "aloha_mobile_cabinet": {"cabinet", "new_cabinet"},
         }[dataset]
         if split not in allowed or "wrist" in clip["camera"]:
             raise ValueError("Unexpected split or primary view")
@@ -206,9 +208,11 @@ if __name__ == "__main__":
     parser.add_argument(
         "--review", action="store_true", help="Build blinded HTML from existing clips"
     )
-    parser.add_argument("--cabinet", action="store_true", help="Use the separate pot-lift check")
+    keys = parser.add_mutually_exclusive_group()
+    keys.add_argument("--fresh", action="store_true", help="Use the OBJ-07 reference set")
+    keys.add_argument("--cabinet", action="store_true", help="Use the separate pot-lift check")
     args = parser.parse_args()
-    key_path = CABINET if args.cabinet else KEY
+    key_path = FRESH if args.fresh else CABINET if args.cabinet else KEY
     if args.review:
         review(args.out, key_path)
     else:

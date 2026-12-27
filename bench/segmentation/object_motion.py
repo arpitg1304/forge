@@ -8,7 +8,7 @@ WINDOW = 8
 MIN_POINTS = 3
 
 
-def _seed(gray, box):
+def _seed(gray, box, spacing=4):
     import cv2
 
     x, y, right, bottom = box
@@ -16,7 +16,7 @@ def _seed(gray, box):
         raise ValueError("Box outside image")
     mask = np.zeros_like(gray)
     mask[y:bottom, x:right] = 255
-    points = cv2.goodFeaturesToTrack(gray, 48, 0.01, 4, mask=mask)
+    points = cv2.goodFeaturesToTrack(gray, 48, 0.01, spacing, mask=mask)
     if points is None:
         return np.empty((0, 2), dtype=np.float32)
     return points.reshape(-1, 2)
@@ -34,7 +34,7 @@ def _step(prev, gray, points):
     return nxt[valid], valid
 
 
-def track(frames, gripper, pod=None, *, reference=True):
+def track(frames, gripper, pod=None, *, reference=True, spacing=4):
     """Return median displacement from original point identities and survival counts.
 
     By default the coffee machine above the workspace is the reference.
@@ -48,7 +48,7 @@ def track(frames, gripper, pod=None, *, reference=True):
     boxes["gripper"] = gripper
     if pod is not None:
         boxes["pod"] = pod
-    seeds = [_seed(prev, box) for box in boxes.values()]
+    seeds = [_seed(prev, box, spacing) for box in boxes.values()]
     ids = np.repeat(np.arange(len(boxes)), [len(p) for p in seeds])
     origin = points = np.concatenate(seeds)
     xy = {name: [] for name in boxes}
