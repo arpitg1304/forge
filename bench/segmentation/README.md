@@ -1,6 +1,6 @@
 # Evaluating segmentation
 
-For the follow-up comparison of camera features and embedding sizes, see [video segmentation](video.md).
+See [video segmentation](video.md) for the camera and embedding comparison and [the coffee pod pilot](object.md) for tracking an object alongside a gripper.
 
 We measure three different things. A **cut** splits the episode. A **typed event** records a sustained change with direction and, for grippers, a particular arm. A **review cursor** chooses where to open the video. None of these establishes grasp success or skill completion.
 
